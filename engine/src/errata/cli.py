@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
-import time
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -38,6 +38,7 @@ console = Console()
 CACHE = Path(".cache")
 RECORD = Path("../record")
 HISTORY = Path("history")
+"""Prepared data that ships with the code, so that everything but `data` works offline."""
 
 PanelPath = Annotated[Path, typer.Option(help="Where the prepared data lives.")]
 RecordPath = Annotated[Path, typer.Option(help="The public record folder.")]
@@ -69,7 +70,7 @@ def weather(panel: PanelPath = CACHE / "panel.npz", folder: Path = CACHE / "weat
 def train(
     until: Annotated[datetime, typer.Option(help="The writer may study days before this one.")],
     out: Annotated[Path, typer.Option(help="Where to put the finished network.")] = WEIGHTS,
-    panel: PanelPath = CACHE / "panel.npz",
+    panel: PanelPath = HISTORY / "panel.npz",
     rounds: int = 6,
     exercises: int = 2000,
 ) -> None:
@@ -78,17 +79,20 @@ def train(
     from errata.training import train as school
 
     world, p = Panel.load(panel), DEVELOPMENT
-    atoms = Atoms(world, p.reference_days, p.first_hour, Weather.load(CACHE / "weather.npz"))
+    atoms = Atoms(world, p.reference_days, p.first_hour, Weather.load(HISTORY / "weather.npz"))
     last = min((until.date() - world.first_day).days, world.days)
-    begun = time.monotonic()
     network, reports = school(
-        PracticeGround(atoms, p, last), rounds=rounds, exercises=exercises, log=console.print
+        PracticeGround(atoms, p, last),
+        rounds=rounds,
+        exercises=exercises,
+        diary=CACHE / f"school-{world.day_at(last - 1)}",
+        log=console.print,
     )
     network.save(out)
     school_report = {
         "studied_until": world.day_at(last - 1).isoformat(),
         "numbers": network.size,
-        "minutes": round((time.monotonic() - begun) / 60, 1),
+        "minutes": round(sum(r.seconds for r in reports) / 60, 1),
         "rounds": [asdict(r) for r in reports],
     }
     out.with_suffix(".json").write_text(json.dumps(school_report, indent=1) + "\n")
@@ -100,7 +104,7 @@ def compare(
     start: Annotated[datetime, typer.Option(help="The day this network's schooling ended.")],
     network: Annotated[Path, typer.Option(help="The network to examine.")] = WEIGHTS,
     out: Annotated[Path | None, typer.Option(help="Also save the result as JSON.")] = None,
-    panel: PanelPath = CACHE / "panel.npz",
+    panel: PanelPath = HISTORY / "panel.npz",
     days: int = 182,
 ) -> None:
     """Does the network write better theories than chance or search, on days it never saw?"""
@@ -108,7 +112,7 @@ def compare(
     from errata.training import compare as contest
 
     world, p = Panel.load(panel), DEVELOPMENT
-    atoms = Atoms(world, p.reference_days, p.first_hour, Weather.load(CACHE / "weather.npz"))
+    atoms = Atoms(world, p.reference_days, p.first_hour, Weather.load(HISTORY / "weather.npz"))
     first = world.index_of(start.date())
     ground = PracticeGround(atoms, p, min(first + days, world.days))
     result = contest(ground, Network.load(network), start=first)
@@ -125,7 +129,7 @@ def compare(
 
 @app.command()
 def practice(
-    panel: PanelPath = CACHE / "panel.npz",
+    panel: PanelPath = HISTORY / "panel.npz",
     use_weather: Annotated[
         bool, typer.Option("--weather", help="Let theories see weather.")
     ] = False,
@@ -145,7 +149,7 @@ def practice(
     protocol = PRACTICE[window]
     if seed is not None:
         protocol = protocol.model_copy(update={"seed": seed})
-    forecast = Weather.load(CACHE / "weather.npz") if use_weather else None
+    forecast = Weather.load(HISTORY / "weather.npz") if use_weather else None
     result = replay(
         Panel.load(panel),
         protocol,
@@ -165,7 +169,10 @@ def practice(
 
 @app.command()
 def lock(record: RecordPath = RECORD) -> None:
-    """Seal the rules of the live season. They cannot change once it has started."""
+    """Seal the rules of the live season and the network that will write its theories.
+
+    Neither can change once the season has started.
+    """
     season = Season.open(Ledger(record), LIVE)
     if today_in_america(datetime.now(UTC)) >= LIVE.learning_starts:
         raise typer.BadParameter("the season has started, so its rules are final")
@@ -173,7 +180,12 @@ def lock(record: RecordPath = RECORD) -> None:
         "protocol",
         "Rules of Season 2",
         f"protocol-{LIVE.digest()}.json",
-        canonical_json(LIVE.model_dump(mode="json")),
+        canonical_json(
+            {
+                **LIVE.model_dump(mode="json"),
+                "network_sha256": hashlib.sha256(WEIGHTS.read_bytes()).hexdigest(),
+            }
+        ),
     )
     season.state.protocol = LIVE
     season.save()

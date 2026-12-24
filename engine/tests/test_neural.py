@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -64,13 +65,19 @@ def test_it_knows_which_facts_are_already_used() -> None:
     assert used.sum() == 3
 
 
-def test_school_teaches_a_planted_pattern() -> None:
+def test_school_teaches_a_planted_pattern_and_survives_a_restart(tmp_path: Path) -> None:
     """A tiny schooling on a made-up world. Needs the `train` extra."""
     pytest.importorskip("jax")
     from errata.training import PracticeGround, train
 
     ground = PracticeGround(PLAIN, SMALL, 470)
-    network, reports = train(ground, rounds=2, exercises=120, epochs=12, log=lambda _: None)
+    said: list[str] = []
+    for rounds in (1, 2):  # The second call stands for a computer that was switched off.
+        network, reports = train(
+            ground, rounds=rounds, exercises=120, epochs=12, diary=tmp_path, log=said.append
+        )
+    assert "carrying on after round 0" in said
+    assert [r.round for r in reports] == [0, 1]
     assert reports[-1].average_gain > reports[0].average_gain
     rng = np.random.default_rng(0)
     written = network.write(np.zeros(CONTEXT), 400, facts_in(PLAIN), rng, 1.0)

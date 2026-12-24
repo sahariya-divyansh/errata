@@ -9,10 +9,33 @@ the first is not ahead of the second, it is not learning, whatever its chart loo
 
 ![The Mind and its frozen Twin on the landing page](docs/images/home.jpg)
 
-## Season 1: not learning enough yet
+**See it live: [erratamind.vercel.app](https://erratamind.vercel.app)**
 
-A replay of 26 weeks of real history (15 June to 13 December 2026), 36 grids and 78,624
-forecasts. The rules were [sealed and pushed](record/ledger.jsonl) before the run.
+## Season 2 is live
+
+Every morning the Mind and its Twin forecast the rest of the day for 36 US grids. The forecasts
+are [sealed and published](record/live/forecasts) before the hours they describe, and marked the
+next day. The season starts on 28 December 2026 and runs for 26 weeks. To pass, the Mind must
+lead its Twin by 5%.
+
+It has two things Season 1 lacked: the morning's weather forecast, and
+[our own neural network](docs/the-writer.md). The network has about 200,000 numbers and was
+trained from nothing on an ordinary CPU, at no cost. On six months it had never seen, its best
+ideas helped more than twice as much as those of a plain search.
+
+| Practice, average of three seeds | Lead over the Twin | Against a standard method |
+|---|---|---|
+| June to December 2025 | +1.6% | -2.7% |
+| June to December 2026 | +3.6% | -0.2% |
+
+Practice is not evidence: the settings were chosen on these windows. Every run is in
+[`seeds.json`](practice/seeds.json).
+
+## Season 1: not learning enough
+
+A replay of 26 weeks of real history (15 June to 13 December 2026) and 78,624 forecasts. The
+rules were [sealed and pushed](record/ledger.jsonl) before the run. A search program wrote the
+theories, without weather.
 
 | Question | Answer | 95% range | Result |
 |---|---|---|---|
@@ -22,9 +45,6 @@ forecasts. The rules were [sealed and pushed](record/ledger.jsonl) before the ru
 | Does it beat the official forecast? | 12.7% better | 11.30% to 14.04% | Pass |
 | Is the lead over the Twin growing? | +0.1%, then +0.5% | | Pass |
 | Do lessons keep working? | 1 of 1, too few to judge | | Not proven |
-
-No language model took part. Season 1's theories came from a search program, which makes this
-the baseline a language model has to beat.
 
 ## See it think
 
@@ -39,12 +59,13 @@ north is the crown. Orange dots are the worst misses.
 ```mermaid
 flowchart LR
     EIA[Official demand<br>and forecasts] --> P[Panel<br>36 grids, hourly]
+    NWS[Weather forecast<br>issued overnight] --> P
     P --> O[Official]
     P --> R[Standard method]
     P --> T[Twin]
     P --> M[Mind]
     P --> B[Blind writer]
-    M -- its mistakes --> W[Theory writer]
+    M -- its mistakes --> W[Our neural network]
     W --> X{Hidden exam}
     X -- passes --> M
     X -- fails --> G[Failed ideas]
@@ -58,10 +79,10 @@ flowchart LR
   `eval`, and every value it can read was known that morning.
 - **One difference at a time.** The Twin gets the same data and the same weekly refit. The
   only thing it lacks is new theories, so a gap can have only one cause.
-- **A hidden exam.** A lesson is kept only if it helps on weeks its writer never saw, at a
-  significance level that allows for every exam of the season.
-- **Rules before results.** Settings were chosen on 2025 data. The [protocol](docs/protocol.md)
-  was sealed before 2026 was run, and code applies the verdict.
+- **A hidden exam.** A lesson is kept only if it helps on weeks its writer never saw, always
+  studying the past to predict what came after. Failed ideas are remembered.
+- **Rules before results.** The [protocol](docs/protocol.md) is sealed before a season starts, and
+  code applies the verdict.
 - **A record you can check.** Each entry carries the fingerprint of the one before it. The
   website repeats the maths in your browser.
 
@@ -73,8 +94,9 @@ You need [uv](https://docs.astral.sh/uv/) and Node 22.
 make setup      # install both halves
 make verify     # check the sealed record
 make site       # open http://localhost:3000
-make data       # download the public data (about 120 MB)
-make practice   # try ideas on the 2025 window
+make data       # download the public grid data (about 120 MB)
+make practice   # play a practice season
+make live       # one morning of the live season
 make check      # everything CI runs
 ```
 
@@ -82,36 +104,30 @@ make check      # everything CI runs
 |---|---|
 | [`engine/`](engine) | Python: data, contestants, exam, statistics, ledger |
 | [`web/`](web) | Next.js and three.js: a static site that reads the record |
-| [`record/`](record) | The sealed results. Never edited by hand |
-| [`docs/`](docs) | [Architecture](docs/architecture.md), [protocol](docs/protocol.md), [theory language](docs/theory-language.md), [decisions](docs/adr) |
+| [`record/`](record) | The sealed results and live forecasts. Never edited by hand |
+| [`practice/`](practice) | Practice seasons, for looking at and never as evidence |
+| [`docs/`](docs) | [Architecture](docs/architecture.md), [protocol](docs/protocol.md), [theory language](docs/theory-language.md), [the network](docs/the-writer.md), [decisions](docs/adr) |
 
 ## What this is not
 
-It is not AGI, and it does not claim to be. Season 1 is a replay, not a live forecast: the
-archive holds revised readings, and a replay can never be as convincing as a forecast sealed
-before the event. Weather, which drives demand, is not an input yet. On the 2025 data even a
-strong machine-learning model beat the Twin by only about 1% with the same inputs, so a 5% win
-needs new information as well as a better writer.
+It is not AGI, and it does not claim to be. The network knows 40 facts about electricity and
+nothing else. In practice the Mind only ties a standard method that a careful analyst could write
+in a day. What is unusual is that its learning is measured against a control, in public, with
+forecasts nobody can change afterwards.
 
-## What comes next
+## Who else does this
 
-Season 2 gives the Mind two things Season 1 lacked: weather and a language model. Both are
-built and tested on made-up worlds, and neither has been run on real data yet.
-
-```bash
-cd engine
-uv run errata weather                              # day-ahead weather, resumable
-uv run errata practice --weather                   # does weather raise the ceiling?
-uv run errata practice --weather --model-budget 10 # Claude writes, $10 at most
-```
-
-If practice looks promising, the rules are sealed again and the test runs on days that have
-not happened yet. That needs a free [EIA API key](https://www.eia.gov/opendata/), because the
-files that need no key arrive a day too late.
+The parts are not new. [Brier HQ](https://brierhq.ai) scores AI forecasters in public,
+[Google's ERA](https://arxiv.org/abs/2605.16238) writes forecasting programs, and frozen copies
+appear in [JockeyBench](https://arxiv.org/abs/2610.19589). We have not found another project that
+runs a learner beside its frozen twin live and in public, but our search was not exhaustive.
 
 ## Data
 
 Hourly demand and day-ahead forecasts are from the US Energy Information Administration
 (Form EIA-930, public domain), as
 [archived by Catalyst Cooperative](https://zenodo.org/records/25447382). Quality rules follow
-the [BA forecast scorecard](https://zenodo.org/records/22883589).
+the [BA forecast scorecard](https://zenodo.org/records/22883589). Live readings come from the
+[EIA grid monitor](https://www.eia.gov/electricity/gridmonitor/). Weather forecasts are from the
+US National Weather Service, public domain, as archived by the
+[Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/mos/).

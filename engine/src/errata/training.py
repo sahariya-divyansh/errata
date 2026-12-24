@@ -11,11 +11,13 @@ teaches itself. No text, no other model and no labels are involved.
 
 from __future__ import annotations
 
+import json
 import multiprocessing as mp
 import time
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -75,6 +77,7 @@ class Report:
     theories: int
     helped: float
     average_gain: float
+    seconds: float
 
 
 @dataclass(frozen=True)
@@ -417,6 +420,32 @@ def _credit(owner: IntArray, gain: Floats, exercises: int) -> Floats:
     return (praise / praise.mean()).astype(np.float32)
 
 
+def _write_down(
+    diary: Path, weights: dict[str, Floats], batch: Exercises, reports: list[Report]
+) -> None:
+    number = reports[-1].round
+    np.savez_compressed(diary / f"exercises-{number}.npz", **asdict(batch))
+    np.savez_compressed(diary / "weights.npz", **weights)  # type: ignore[arg-type]
+    # Written last: a round counts as finished only once this names it.
+    (diary / "reports.json").write_text(json.dumps([asdict(r) for r in reports]))
+
+
+def _reopen(
+    diary: Path, fresh: dict[str, Floats]
+) -> tuple[dict[str, Floats], list[Exercises], list[Report]]:
+    page = diary / "reports.json"
+    if not page.exists():
+        return fresh, [], []
+    reports = [Report(**r) for r in json.loads(page.read_text())]
+    with np.load(diary / "weights.npz") as raw:
+        weights = {name: raw[name] for name in raw.files}
+    memory = []
+    for report in reports[-4:]:
+        with np.load(diary / f"exercises-{report.round}.npz") as raw:
+            memory.append(Exercises(**{name: raw[name] for name in raw.files}))
+    return weights, memory, reports
+
+
 def train(
     ground: PracticeGround,
     *,
@@ -424,25 +453,39 @@ def train(
     exercises: int = 1600,
     epochs: int = 6,
     seed: int = 0,
+    diary: Path | None = None,
     log: Callable[[str], None] = print,
 ) -> tuple[Network, list[Report]]:
-    """The whole schooling, from random scribbles to a finished writer."""
+    """The whole schooling, from random scribbles to a finished writer.
+
+    With a ``diary`` folder every finished round is saved, and an interrupted schooling carries
+    on from the last one.
+    """
     weights = fresh_weights(seed)
     network: Network | None = None
     memory: list[Exercises] = []
     reports: list[Report] = []
-    for number in range(rounds):
+    if diary is not None:
+        diary.mkdir(parents=True, exist_ok=True)
+        weights, memory, reports = _reopen(diary, weights)
+        network = Network(weights) if reports else None
+        if reports:
+            log(f"carrying on after round {reports[-1].round}")
+    for number in range(len(reports), rounds):
         begun = time.time()
         batch = practise(ground, network, exercises, seed * 1000 + number)
         helped = float((batch.gain > 0).mean())
-        reports.append(Report(number, len(batch.gain), helped, float(batch.gain.mean())))
         log(
             f"round {number}: {len(batch.gain):,} theories in {time.time() - begun:.0f}s, "
             f"{helped:.0%} helped, average {batch.gain.mean():+.3f}%"
         )
         memory = [*memory[-3:], batch]
         weights = learn(weights, memory, ground.usable, epochs=epochs, seed=seed + number)
+        gain = float(batch.gain.mean())
+        reports.append(Report(number, len(batch.gain), helped, gain, round(time.time() - begun)))
         network = Network(weights)
+        if diary is not None:
+            _write_down(diary, weights, batch, reports)
     if network is None:
         raise ValueError("training needs at least one round")
     return network, reports
