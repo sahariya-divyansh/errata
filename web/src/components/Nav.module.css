@@ -1,0 +1,43 @@
+.nav {
+  position: relative;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 84rem;
+  margin: 0 auto;
+  padding: 1.4rem 2rem;
+}
+.nav > :last-child {
+  justify-self: end;
+}
+.nav nav {
+  display: flex;
+  gap: 2rem;
+  font-size: 0.95rem;
+}
+.nav nav a {
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+.nav nav a:hover {
+  color: var(--ink);
+}
+.mark {
+  font-family: var(--serif);
+  font-size: 1.75rem;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  text-decoration: none;
+}
+@media (max-width: 760px) {
+  .nav {
+    grid-template-columns: 1fr auto;
+    padding: 1rem 1.2rem;
+  }
+  .nav nav {
+    display: none;
+  }
+}

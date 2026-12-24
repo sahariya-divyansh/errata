@@ -1,0 +1,93 @@
+.figure {
+  margin: 0;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.controls button {
+  padding: 0.5rem 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: #fff;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.controls button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.readout {
+  min-height: 3.2em;
+  margin: 1.1rem 0 0.4rem;
+}
+.readout strong {
+  font-weight: 600;
+}
+.readout span {
+  color: var(--ink-soft);
+}
+.figure svg {
+  display: block;
+  width: 100%;
+  touch-action: pan-y;
+}
+.figure text {
+  fill: var(--ink-soft);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.grid {
+  stroke: #e6ecf8;
+}
+.zero {
+  stroke: #9aa5c9;
+}
+.goal line {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+}
+.goal text {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.band {
+  fill: var(--cobalt);
+  opacity: 0.16;
+}
+.line {
+  fill: none;
+  stroke: var(--cobalt);
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+}
+.cross {
+  stroke: #9aa5c9;
+}
+.dot {
+  fill: var(--cobalt);
+  stroke: #fff;
+  stroke-width: 2;
+}
+.table {
+  margin-top: 0.8rem;
+  color: var(--ink-soft);
+}
+.table summary {
+  cursor: pointer;
+}
+.table table {
+  width: 100%;
+  margin-top: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .figure text {
+    font-size: 21px;
+  }
+}

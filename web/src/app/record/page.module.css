@@ -1,0 +1,93 @@
+.record {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 3rem 2rem 7rem;
+}
+.record h1 {
+  font-size: clamp(2.8rem, 6vw, 4.8rem);
+}
+.record h2 {
+  font-size: clamp(1.8rem, 3.2vw, 2.5rem);
+}
+.lead {
+  max-width: 42rem;
+  margin: 1.2rem 0 0;
+  color: var(--ink-soft);
+  font-size: 1.15rem;
+}
+.record section {
+  margin-top: 4.5rem;
+}
+.record section > p {
+  max-width: 42rem;
+  margin: 0.8rem 0 1.4rem;
+  color: var(--ink-soft);
+}
+.scroll {
+  overflow-x: auto;
+}
+.tall {
+  max-height: 30rem;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--line);
+}
+.tall th {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+}
+.record table {
+  width: 100%;
+  min-width: 34rem;
+}
+.record td strong {
+  font-weight: 600;
+}
+.record small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+.number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.theories {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(25rem, 100%), 1fr));
+  gap: 2.4rem 3rem;
+  margin: 1.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.theories h3 {
+  font-size: 1.4rem;
+}
+.theories p {
+  margin: 0.5rem 0;
+}
+.theories code {
+  color: var(--cobalt);
+}
+.chain {
+  display: grid;
+  gap: 1.4rem;
+  margin: 2rem 0 0;
+  padding: 0 0 0 1.3rem;
+  border-left: 2px solid var(--cobalt);
+  list-style: none;
+}
+.chain li {
+  display: grid;
+  justify-items: start;
+}
+.chain span,
+.chain code {
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .record {
+    padding: 2rem 1.2rem 5rem;
+  }
+}

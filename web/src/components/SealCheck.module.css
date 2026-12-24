@@ -1,0 +1,10 @@
+.seal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.2rem;
+}
+.seal p {
+  margin: 0;
+  max-width: 26rem;
+}

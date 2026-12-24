@@ -1,0 +1,16 @@
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pass {
+  color: #0a7048;
+}
+.fail {
+  color: #b8390b;
+}
+.unproven {
+  color: #6b5a12;
+}
