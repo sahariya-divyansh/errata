@@ -38,8 +38,8 @@ class Protocol(BaseModel):
 
     # Learning. Only the Mind and the Blind writer use these.
     proposals_per_round: int = 24
-    exams_per_round: int = 3
-    lessons_per_round: int = 1
+    exams_per_round: int = 6
+    lessons_per_round: int = 3
     pass_mark: float = 0.05
     """A lesson passes if luck alone would do as well less often than this.
 
@@ -78,8 +78,15 @@ class Protocol(BaseModel):
         return hashlib.sha256(self.model_dump_json().encode()).hexdigest()[:16]
 
 
-DEVELOPMENT = Protocol(name="development-2025", learning_starts=date(2025, 6, 9))
+DEVELOPMENT = Protocol(name="practice-2025", learning_starts=date(2025, 6, 9))
 """Used to choose settings. Its results are never reported as evidence."""
+
+PRACTICE = {
+    "2025": DEVELOPMENT,
+    "2026": Protocol(name="practice-2026", learning_starts=date(2026, 6, 15)),
+}
+"""Two windows, so that settings are not chosen for one lucky period. Season 1 used the second
+one as its test, so it cannot serve as evidence again."""
 
 LIVE = Protocol(name="live-2027", learning_starts=date(2026, 12, 28))
 """Season 2. Every forecast is sealed before the hour it describes.

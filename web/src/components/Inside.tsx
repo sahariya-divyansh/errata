@@ -22,7 +22,31 @@ const FORMS: { id: Form; label: string; about: string }[] = [
 const LABELLED = ["BPAT", "CISO", "ERCO", "MISO", "NYIS", "FPL", "PSCO", "SOCO"];
 const GROW_SECONDS = 16;
 
-export function Inside({ season, worst }: { season: Season; worst: WorstMiss }) {
+export interface Head {
+  id: string;
+  label: string;
+  note: string;
+  folder: string;
+  season: Season;
+  worst: WorstMiss;
+}
+
+/** The Mind as it was after one season. Switching season starts a fresh view. */
+export function Inside({ heads }: { heads: Head[] }) {
+  const [chosen, choose] = useState(0);
+  return <OneHead key={chosen} heads={heads} chosen={chosen} choose={choose} />;
+}
+
+function OneHead({
+  heads,
+  chosen,
+  choose,
+}: {
+  heads: Head[];
+  chosen: number;
+  choose: (index: number) => void;
+}) {
+  const { season, worst, folder, note } = heads[chosen]!;
   const calm = useCalm();
   const search = useSearchParams();
   const labels = useRef<HTMLDivElement>(null);
@@ -43,14 +67,14 @@ export function Inside({ season, worst }: { season: Season; worst: WorstMiss }) 
 
   useEffect(() => {
     const stop = new AbortController();
-    fetch(`/record/${season.dots.file}`, { signal: stop.signal })
+    fetch(`${folder}${season.dots.file}`, { signal: stop.signal })
       .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error("missing"))))
       .then((buffer) => setDots(new Int16Array(buffer)))
       .catch(() => {
         if (!stop.signal.aborted) setDots("failed");
       });
     return () => stop.abort();
-  }, [season]);
+  }, [folder, season]);
 
   useEffect(() => {
     if (!growing) return;
@@ -88,7 +112,7 @@ export function Inside({ season, worst }: { season: Season; worst: WorstMiss }) 
   const day = Math.min(Math.floor(view.until * season.days), season.days - 1);
   const alive = season.theories.filter((t) => t.born === null || t.born <= day);
   const failedSoFar = season.failed.filter((f) => f.day <= day).length;
-  const chosen = season.theories.find((t) => t.id === view.theory);
+  const theory = season.theories.find((t) => t.id === view.theory);
   const grid = season.grids.find((g) => g.id === view.grid);
   const form = FORMS.find((f) => f.id === view.form)!;
   // The camera work should start from the answer the visitor arrived with.
@@ -153,6 +177,16 @@ export function Inside({ season, worst }: { season: Season; worst: WorstMiss }) 
       </header>
 
       <aside className={styles.side}>
+        <div className={styles.heads} role="group" aria-label="Season">
+          {heads.map((head, index) => (
+            <button key={head.id} type="button" aria-pressed={index === chosen} onClick={() => choose(index)}>
+              {head.label}
+            </button>
+          ))}
+        </div>
+        <p className={styles.seasonNote}>
+          {note} {longDate(season.first_day)} to {longDate(season.last_day)}.
+        </p>
         <dl>
           <div>
             <dt>Forecasts</dt>
@@ -172,18 +206,18 @@ export function Inside({ season, worst }: { season: Season; worst: WorstMiss }) 
           </div>
         </dl>
         <ul>
-          {alive.map((theory) => (
-            <li key={theory.id}>
+          {alive.map((t) => (
+            <li key={t.id}>
               <button
                 type="button"
-                aria-pressed={shown.theory === theory.id}
+                aria-pressed={shown.theory === t.id}
                 onClick={() => {
                   setAnswer(null);
-                  setView((v) => ({ ...v, form: "brain", grid: null, theory: v.theory === theory.id ? null : theory.id }));
+                  setView((v) => ({ ...v, form: "brain", grid: null, theory: v.theory === t.id ? null : t.id }));
                 }}
               >
-                {plainTitle(theory)}
-                {theory.exam && <em>learned</em>}
+                {plainTitle(t)}
+                {t.exam && <em>learned</em>}
               </button>
             </li>
           ))}
@@ -191,7 +225,7 @@ export function Inside({ season, worst }: { season: Season; worst: WorstMiss }) 
         <p>{view.until < 1 ? longDate(addDays(season.first_day, day)) : "Every dot is one real forecast. Bright is close, orange is badly wrong."}</p>
       </aside>
 
-      {(answer || chosen || grid) && (
+      {(answer || theory || grid) && (
         <section className={styles.panel} aria-live="polite">
           <button
             type="button"
@@ -212,17 +246,17 @@ export function Inside({ season, worst }: { season: Season; worst: WorstMiss }) 
               <p>{answer.text}</p>
             </>
           ) : (
-            chosen && (
+            theory && (
               <>
-                <h2>{plainTitle(chosen)}</h2>
-                <p>{chosen.story}</p>
-                <code>{chosen.terms.join(", ")}</code>
+                <h2>{plainTitle(theory)}</h2>
+                <p>{theory.story}</p>
+                <code>{theory.terms.join(", ")}</code>
                 <p>
-                  {chosen.exam
-                    ? `It cut the error by ${percent(chosen.exam.gain, 2)} on weeks its writer had never seen.`
+                  {theory.exam
+                    ? `It cut the error by ${percent(theory.exam.gain, 2)} on weeks its writer had never seen.`
                     : "The Mind was born with this one, and so was its Twin."}
                 </p>
-                <p>What would change its mind: {chosen.mind_changer}</p>
+                <p>What would change its mind: {theory.mind_changer}</p>
               </>
             )
           )}

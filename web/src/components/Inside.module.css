@@ -130,6 +130,22 @@
   left: 1.5rem;
   width: 15.5rem;
 }
+.heads {
+  display: flex;
+  gap: 1.1rem;
+}
+.heads button {
+  padding: 0 0 0.25rem;
+  border-bottom: 2px solid transparent;
+  color: #a9b9e6;
+}
+.heads button[aria-pressed="true"] {
+  border-color: #fff;
+  color: #fff;
+}
+.side .seasonNote {
+  margin: 0.5rem 0 0.9rem;
+}
 .side dl {
   margin: 0;
 }
@@ -146,6 +162,8 @@
   font-variant-numeric: tabular-nums;
 }
 .side ul {
+  max-height: 34vh;
+  overflow-y: auto;
   margin: 0.8rem 0 0;
   padding: 0.7rem 0 0;
   border-top: 1px solid rgb(150 178 255 / 0.2);

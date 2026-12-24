@@ -13,6 +13,12 @@ export function loadSeason(): Season {
   return JSON.parse(readFileSync(join(folder, newest.file), "utf8")) as Season;
 }
 
+/** The practice season with the network. Useful to look at, but never evidence. */
+export function loadPractice(): Season {
+  const practice = join(process.cwd(), "public", "practice", "practice.json");
+  return JSON.parse(readFileSync(practice, "utf8")) as Season;
+}
+
 export function loadLedger(): Entry[] {
   return readFileSync(join(folder, "ledger.jsonl"), "utf8")
     .split("\n")
@@ -20,7 +26,7 @@ export function loadLedger(): Entry[] {
     .map((line) => JSON.parse(line) as Entry);
 }
 
-export function loadWorstMiss(season: Season): WorstMiss {
-  const raw = readFileSync(join(folder, season.dots.file));
+export function loadWorstMiss(season: Season, where = "record"): WorstMiss {
+  const raw = readFileSync(join(process.cwd(), "public", where, season.dots.file));
   return worstMiss(season, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2));
 }

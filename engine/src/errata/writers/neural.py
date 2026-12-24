@@ -14,6 +14,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
+from textwrap import shorten
 
 import numpy as np
 
@@ -223,7 +224,7 @@ class NeuralWriter:
 def _theory(program: Program, terms: tuple[str, ...], hunch: float) -> Theory:
     words = describe(program)
     return Theory(
-        title=(words[0].upper() + words[1:])[:80],
+        title=shorten(words[0].upper() + words[1:], 80, placeholder=" and more"),
         story=f"Today's miss depends on {words}. My network expected a gain of {hunch:.1f}%."[:400],
         terms=terms,
         author="network",

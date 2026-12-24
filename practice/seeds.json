@@ -1,0 +1,75 @@
+{
+ "note": "Practice with the network and weather. Not evidence: settings were chosen on these windows.",
+ "windows": {
+  "2025": [
+   {
+    "seed": 1,
+    "lead_over_twin": 0.0084,
+    "range": [
+     0.0025,
+     0.0139
+    ],
+    "lead_over_standard": -0.0352,
+    "lessons_passed": 8,
+    "exams": 156
+   },
+   {
+    "seed": 2,
+    "lead_over_twin": 0.0158,
+    "range": [
+     0.0078,
+     0.0241
+    ],
+    "lead_over_standard": -0.0274,
+    "lessons_passed": 8,
+    "exams": 156
+   },
+   {
+    "seed": 3,
+    "lead_over_twin": 0.0241,
+    "range": [
+     0.0143,
+     0.0345
+    ],
+    "lead_over_standard": -0.0187,
+    "lessons_passed": 10,
+    "exams": 156
+   }
+  ],
+  "2026": [
+   {
+    "seed": 1,
+    "lead_over_twin": 0.0319,
+    "range": [
+     0.024,
+     0.0418
+    ],
+    "lead_over_standard": -0.0057,
+    "lessons_passed": 13,
+    "exams": 156
+   },
+   {
+    "seed": 2,
+    "lead_over_twin": 0.0372,
+    "range": [
+     0.0292,
+     0.0461
+    ],
+    "lead_over_standard": -0.0003,
+    "lessons_passed": 19,
+    "exams": 156
+   },
+   {
+    "seed": 3,
+    "lead_over_twin": 0.0381,
+    "range": [
+     0.0293,
+     0.0478
+    ],
+    "lead_over_standard": 0.0007,
+    "lessons_passed": 23,
+    "exams": 156
+   }
+  ]
+ }
+}

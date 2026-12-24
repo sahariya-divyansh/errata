@@ -48,8 +48,8 @@ export function ask(question: string, season: Season, worst: WorstMiss): Answer 
     return {
       text:
         season.writer === "search"
-          ? "No. In Season 1 a plain search program wrote my theories. For Season 2 I have a small neural network that was built for me and trained from nothing. It writes theories about electricity, and that is all it can do."
-          : "No. A language model writes my theories, but it does not decide which ones I keep. A hidden exam does.",
+          ? "No. In Season 1 a plain search program wrote my theories. Season 2 gives me a small neural network, trained from nothing, that writes theories about electricity. That is all it can do."
+          : "No. A small neural network writes my theories. It was built for me and trained from nothing, and it knows only electricity. A hidden exam decides which theories I keep.",
     };
   }
   if (has(question, "trust", "cheat", "fake", "edit", "proof", "prove", "honest", "sealed")) {
@@ -79,11 +79,13 @@ export function ask(question: string, season: Season, worst: WorstMiss): Answer 
   }
   if (has(question, "learn", "twin", "better", "improv", "smart", "win")) {
     const twin = check(0);
+    const practice = season.writer === "search" ? "" : "This was practice, not evidence. In it: ";
     return {
-      text:
+      text: sentence(
         season.verdict.status === "pass"
-          ? `Yes, by the rules set before the test. I beat my Twin by ${percent(twin.value ?? 0)}.`
-          : `Not enough yet. I beat my frozen Twin by ${percent(twin.value ?? 0)}, and the rules ask for ${percent(season.protocol.min_gain_over_twin, 0)}. A standard method with no theories ${(check(1).value ?? 0) < 0 ? "still beats me" : "is behind me"}.`,
+          ? `${practice}yes, by the rules. I beat my Twin by ${percent(twin.value ?? 0)}.`
+          : `${practice}not enough yet. I beat my frozen Twin by ${percent(twin.value ?? 0)}, and the rules ask for ${percent(season.protocol.min_gain_over_twin, 0)}. A standard method with no theories ${(check(1).value ?? 0) < 0 ? "still beats me" : "is behind me"}.`,
+      ),
     };
   }
   if (has(question, "lesson", "theor", "believe", "know", "newest", "latest", "why")) {
@@ -100,3 +102,5 @@ export function ask(question: string, season: Season, worst: WorstMiss): Answer 
 }
 
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

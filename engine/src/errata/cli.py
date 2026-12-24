@@ -24,7 +24,7 @@ from errata.atoms import Atoms
 from errata.ledger import Ledger, LedgerError, canonical_json
 from errata.live import Season, today_in_america
 from errata.panel import Panel
-from errata.protocol import DEVELOPMENT, LIVE
+from errata.protocol import DEVELOPMENT, LIVE, PRACTICE
 from errata.replay import Replay, WriterChoice, make_writer, replay
 from errata.verdict import judge
 from errata.weather import Weather
@@ -133,15 +133,22 @@ def practice(
         str, typer.Option(help="Who writes theories: search, network, or model (Claude).")
     ] = "search",
     budget: Annotated[float, typer.Option(help="Most to spend on the model writer, USD.")] = 0.0,
+    window: Annotated[str, typer.Option(help="2025 or 2026.")] = "2025",
+    seed: Annotated[int | None, typer.Option(help="Try another roll of the dice.")] = None,
     out: Annotated[
         Path | None, typer.Option(help="Folder for the result, for the website.")
     ] = None,
 ) -> None:
-    """Run the development window. Use this to try ideas; it is never evidence."""
+    """Run a practice window. Use this to try ideas; it is never evidence."""
+    if window not in PRACTICE:
+        raise typer.BadParameter("choose 2025 or 2026")
+    protocol = PRACTICE[window]
+    if seed is not None:
+        protocol = protocol.model_copy(update={"seed": seed})
     forecast = Weather.load(CACHE / "weather.npz") if use_weather else None
     result = replay(
         Panel.load(panel),
-        DEVELOPMENT,
+        protocol,
         weather=forecast,
         choice=_choice(writer),
         budget=budget,
@@ -151,7 +158,7 @@ def practice(
         points = export.dots(result)
         out.mkdir(parents=True, exist_ok=True)
         (out / "practice.dots.bin").write_bytes(points)
-        summary = export.season(result, title="Practice season", writer=writer)
+        summary = export.season(result, title="Practice season", writer=_choice(writer))
         summary["dots"] = export.describe_dots("practice.dots.bin", points)
         (out / "practice.json").write_bytes(canonical_json(summary))
 

@@ -16,8 +16,16 @@ export interface Exam {
   writers: Record<"chance" | "search" | "network, blindfolded" | "network", [number, number]>;
 }
 
-const read = <T>(name: string) =>
-  JSON.parse(readFileSync(join(process.cwd(), "public", "school", name), "utf8")) as T;
+export interface PracticeRun {
+  seed: number;
+  lead_over_twin: number;
+  lead_over_standard: number;
+}
 
-export const loadSchool = () => read<School>("weights.json");
-export const loadExam = () => read<Exam>("exam.json");
+const read = <T>(...path: string[]) =>
+  JSON.parse(readFileSync(join(process.cwd(), "public", ...path), "utf8")) as T;
+
+export const loadSchool = () => read<School>("school", "weights.json");
+export const loadExam = () => read<Exam>("school", "exam.json");
+export const loadPracticeRuns = () =>
+  read<{ windows: Record<"2025" | "2026", PracticeRun[]> }>("practice", "seeds.json");

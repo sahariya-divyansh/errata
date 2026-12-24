@@ -7,7 +7,7 @@ export interface Theory {
   id: string;
   title: string;
   story: string;
-  author: "founder" | "search" | "model";
+  author: "founder" | "search" | "network" | "model";
   mind_changer: string;
   terms: string[];
   born: number | null;
@@ -29,7 +29,7 @@ export interface Grid {
 
 export interface Season {
   title: string;
-  writer: "search" | "model";
+  writer: "search" | "network" | "model";
   first_day: string;
   last_day: string;
   days: number;

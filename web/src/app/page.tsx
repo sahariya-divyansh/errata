@@ -8,7 +8,7 @@ import { Stage } from "@/components/Stage";
 import { SUGGESTIONS } from "@/lib/ask";
 import { count, lessons, longDate, percent, plainTitle } from "@/lib/record";
 import { loadSeason, loadWorstMiss } from "@/lib/record.server";
-import { loadExam, loadSchool } from "@/lib/school";
+import { loadExam, loadPracticeRuns, loadSchool, type PracticeRun } from "@/lib/school";
 import styles from "./page.module.css";
 
 export default function Home() {
@@ -16,6 +16,7 @@ export default function Home() {
   const worst = loadWorstMiss(season);
   const school = loadSchool();
   const exam = loadExam();
+  const practice = loadPracticeRuns();
   const kept = lessons(season);
   const newest = kept.at(-1);
   const [twin, rule, , official] = season.verdict.checks;
@@ -91,16 +92,22 @@ export default function Home() {
           <div>
             <h2>It taught itself, from nothing</h2>
             <p>
-              Season 2 has a new brain: a small neural network we built and trained ourselves, in{" "}
+              For Season 2 the Mind has a small neural network that we built and trained ourselves, in{" "}
               {Math.round(school.minutes)} minutes on an ordinary computer chip. It has never read a
               word of text. It wrote {count(school.rounds.reduce((n, r) => n + r.theories, 0))} theories
               about the past, saw which ones helped in the weeks that followed, and learned from that.
             </p>
             <p>
-              Then came six months it had never seen. Its best ideas cut the error by{" "}
-              {exam.writers.network[0].toFixed(2)}% each. A plain search managed{" "}
-              {exam.writers.search[0].toFixed(2)}%. Random ideas made it{" "}
-              {exam.writers.chance[0] < 0 ? "slightly worse" : `${exam.writers.chance[0].toFixed(2)}% better`}.
+              To check it, we ended its schooling in June 2025 and gave it six months it had never
+              seen. Its best ideas cut the error by {exam.writers.network[0].toFixed(2)}% each. A plain
+              search managed {exam.writers.search[0].toFixed(2)}%, and random ideas made it worse.
+            </p>
+            <p>
+              In practice seasons the Mind now leads its Twin by {percent(average(practice.windows["2025"]))}{" "}
+              on late 2025 and {percent(average(practice.windows["2026"]))} on late 2026, averaged over
+              three runs each. That is real learning, and still short of the{" "}
+              {percent(season.protocol.min_gain_over_twin, 0)} it needs. Practice proves nothing, so the
+              real test is live.
             </p>
             <p>
               <Link href="/live">Watch it forecast today, live</Link>
@@ -165,3 +172,6 @@ export default function Home() {
     </>
   );
 }
+
+const average = (runs: PracticeRun[]) =>
+  runs.reduce((total, run) => total + run.lead_over_twin, 0) / runs.length;
