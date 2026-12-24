@@ -1,0 +1,226 @@
+"""Our own theory writer: a small recurrent network trained from nothing on a laptop CPU.
+
+It reads a summary of what the Mind still gets wrong and spells out new theories. It was never
+shown any text. Everything it knows came from practising on past data: write a theory, wait
+for the weeks that followed, and see whether it helped (:mod:`errata.training`).
+
+Only NumPy is needed to run it, so the daily job has nothing heavy to install.
+"""
+
+from __future__ import annotations
+
+import ast
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+
+import numpy as np
+
+from errata.atoms import Atoms
+from errata.language import TheoryError, canonical, evaluate
+from errata.panel import BoolArray, FloatArray, IntArray
+from errata.theory import Theory
+from errata.writers.base import Briefing
+from errata.writers.grammar import (
+    FACTS,
+    MAX_TOKENS,
+    OPERATIONS,
+    START,
+    TOKENS,
+    WEATHER_FACTS,
+    Program,
+    describe,
+    pad,
+    sample,
+    spell,
+)
+
+BLOCKS = 3
+"""Afternoon, evening and night are summarised apart: many misses belong to one of them."""
+
+CONTEXT = len(FACTS) * (BLOCKS + 1)
+WEIGHTS = Path(__file__).with_name("weights.npz")
+
+
+def facts_in(atoms: Atoms) -> BoolArray:
+    """Which tokens can be used in this world."""
+    weather = "heat" in atoms.names
+    return np.array([t in OPERATIONS or t not in WEATHER_FACTS or weather for t in TOKENS])
+
+
+def fact_values(atoms: Atoms) -> FloatArray:
+    """Every fact as ``facts x streams x days x hours``. Unavailable ones stay zero."""
+    usable = facts_in(atoms)[len(OPERATIONS) :]
+    shape = atoms.error[:, :, atoms.window].shape
+    values = np.zeros((len(FACTS), *shape), dtype=np.float32)
+    for row, (fact, known) in enumerate(zip(FACTS, usable, strict=True)):
+        if known:
+            values[row] = evaluate(fact, atoms)
+    return values  # type: ignore[return-value]
+
+
+def signature(facts: FloatArray, leftover: FloatArray, days: IntArray) -> FloatArray:
+    """How strongly each fact lines up with the leftover miss, by part of the day.
+
+    The past is cut into two halves and the weaker link counts, so a one-off does not look like
+    a pattern. This is all the network ever sees of the data.
+    """
+    halves = []
+    for part in (days[(days // 21) % 2 == 0], days[(days // 21) % 2 == 1]):
+        y = leftover[:, part]
+        usable = np.isfinite(y).astype(np.float32)
+        y = np.where(usable > 0, y, 0.0).astype(np.float32)
+        x = facts[:, :, part]
+        links = []
+        for block in np.array_split(np.arange(y.shape[2]), BLOCKS):
+            u, v, w = x[..., block], y[..., block], usable[..., block]
+            n = np.maximum(w.sum(axis=(1, 2)), 1)
+            u = (u - ((u * w).sum(axis=(2, 3)) / n)[..., None, None]) * w
+            v = (v - (v.sum(axis=(1, 2)) / n)[:, None, None]) * w
+            size = np.sqrt((u**2).sum(axis=(2, 3)) * (v**2).sum(axis=(1, 2))) + 1e-9
+            links.append(np.einsum("fsdh,sdh->fs", u, v) / size)
+        halves.append(np.stack(links))
+    first, second = halves
+    same_way = np.where(first * second > 0, np.minimum(np.abs(first), np.abs(second)), 0.0)
+    result: FloatArray = 10 * np.sqrt((same_way**2).mean(axis=2)).ravel()
+    return result
+
+
+def mentions(terms: Iterable[str]) -> FloatArray:
+    """Which facts the living theories already use."""
+    used = set()
+    for term in terms:
+        for node in ast.walk(ast.parse(term, mode="eval")):
+            if isinstance(node, ast.Call | ast.Name):
+                used.add(ast.unparse(node))
+    return np.array([float(fact in used) for fact in FACTS])
+
+
+@dataclass(frozen=True)
+class Network:
+    """A gated recurrent network, with one head that writes and one that judges."""
+
+    weights: Mapping[str, FloatArray]
+
+    @classmethod
+    def load(cls, path: Path = WEIGHTS) -> Network:
+        with np.load(path, allow_pickle=False) as raw:
+            return cls({name: raw[name].astype(np.float32) for name in raw.files})
+
+    @property
+    def size(self) -> int:
+        return sum(int(w.size) for w in self.weights.values())
+
+    def begin(self, context: FloatArray) -> tuple[FloatArray, FloatArray]:
+        """First hidden state and the reminder of the context given at every step."""
+        w = self.weights
+        note = np.tanh(context @ w["note"] + w["note_b"])
+        return np.tanh(note @ w["start"] + w["start_b"]), note
+
+    def step(self, hidden: FloatArray, note: FloatArray, token: IntArray) -> FloatArray:
+        w = self.weights
+        x = np.concatenate([w["embed"][token], note], axis=1)
+        update = _sigmoid(x @ w["xz"] + hidden @ w["hz"] + w["bz"])
+        reset = _sigmoid(x @ w["xr"] + hidden @ w["hr"] + w["br"])
+        fresh = np.tanh(x @ w["xh"] + (reset * hidden) @ w["hh"] + w["bh"])
+        result: FloatArray = (1 - update) * hidden + update * fresh
+        return result
+
+    def write(
+        self,
+        context: FloatArray,
+        count: int,
+        facts: BoolArray,
+        rng: np.random.Generator,
+        heat: float,
+    ) -> list[Program]:
+        """Spell ``count`` programs. A higher ``heat`` makes bolder guesses."""
+        hidden, note = self.begin(np.tile(context, (count, 1)).astype(np.float32))
+        state = {"hidden": hidden}
+
+        def score(tokens: IntArray, step: int) -> FloatArray:
+            last = np.full(count, START) if step == 0 else np.maximum(tokens[:, step - 1], 0)
+            state["hidden"] = self.step(state["hidden"], note, last)
+            logits: FloatArray = state["hidden"] @ self.weights["out"] + self.weights["out_b"]
+            return logits / heat
+
+        return sample(count, facts, rng, score)
+
+    def judge(self, context: FloatArray, programs: list[Program]) -> FloatArray:
+        """The network's hunch about how much each program will help, in percent."""
+        tokens = pad(programs)
+        count = len(programs)
+        hidden, note = self.begin(np.tile(context, (count, 1)).astype(np.float32))
+        for step in range(MAX_TOKENS + 1):
+            last = np.full(count, START) if step == 0 else tokens[:, step - 1]
+            live = (last >= 0)[:, None]
+            hidden = np.where(live, self.step(hidden, note, np.maximum(last, 0)), hidden)
+        w = self.weights
+        layer = np.tanh(np.concatenate([hidden, note], axis=1) @ w["judge"] + w["judge_b"])
+        result: FloatArray = (layer @ w["verdict"] + w["verdict_b"])[:, 0]
+        return result
+
+
+class NeuralWriter:
+    """Asks the network for many theories and passes on the ones it believes in most."""
+
+    def __init__(self, atoms: Atoms, seed: int, network: Network | None = None) -> None:
+        self._atoms = atoms
+        self._seed = seed
+        self._usable = facts_in(atoms)
+        self.network = network or Network.load()
+
+    @cached_property
+    def _facts(self) -> FloatArray:
+        return fact_values(self._atoms)
+
+    def propose(self, briefing: Briefing, count: int) -> list[Theory]:
+        context = np.zeros(CONTEXT)
+        if briefing.leftover is not None:
+            context[: len(FACTS) * BLOCKS] = signature(
+                self._facts, briefing.leftover, np.flatnonzero(briefing.visible)
+            )
+        context[len(FACTS) * BLOCKS :] = mentions(t for a in briefing.alive for t in a.terms)
+        rng = np.random.default_rng([self._seed, briefing.round])
+        drafts = [
+            program
+            for heat in (0.8, 1.0, 1.4)
+            for program in self.network.write(context, 256, self._usable, rng, heat)
+        ]
+        programs = list(dict.fromkeys(drafts))
+        hunch = self.network.judge(context, programs)
+        used = {canonical(t) for a in (*briefing.alive, *briefing.dead) for t in a.terms}
+        theories: list[Theory] = []
+        for index in np.argsort(-hunch):
+            term = canonical(spell(programs[index]))
+            if term in used or not self._says_something(term):
+                continue
+            used.add(term)
+            theories.append(_theory(programs[index], term, float(hunch[index])))
+            if len(theories) == count:
+                break
+        return theories
+
+    def _says_something(self, term: str) -> bool:
+        """False for terms that never change, such as ``pos(neg(fc))``."""
+        try:
+            return float(np.std(evaluate(term, self._atoms))) > 1e-6
+        except TheoryError:
+            return False
+
+
+def _theory(program: Program, term: str, hunch: float) -> Theory:
+    words = describe(program)
+    return Theory(
+        title=(words[0].upper() + words[1:])[:80],
+        story=f"Today's miss moves with {words}. My network expected it to help by {hunch:.1f}%.",
+        terms=(term,),
+        author="network",
+        mind_changer="Forecasts made without this theory do better over eight weeks.",
+    )
+
+
+def _sigmoid(x: FloatArray) -> FloatArray:
+    result: FloatArray = 1 / (1 + np.exp(-np.clip(x, -30, 30)))
+    return result

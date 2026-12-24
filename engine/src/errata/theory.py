@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from errata.language import canonical
 
-Author = Literal["founder", "search", "model"]
+Author = Literal["founder", "search", "network", "model"]
 
 
 class Theory(BaseModel):
