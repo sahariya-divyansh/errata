@@ -1,4 +1,7 @@
-"""The contestants. They differ in exactly one thing each, so a gap has exactly one cause.
+"""The contestants.
+
+The Twin and the blind writer each differ from the Mind in exactly one way, so a gap to either
+has exactly one cause. The other two show what simpler tools achieve.
 
 =========  ==========================================================================
 official   The operator's own forecast, with a range drawn from its past misses.
