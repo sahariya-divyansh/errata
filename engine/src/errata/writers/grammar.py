@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 
 import numpy as np
 
-from errata.panel import BoolArray, FloatArray, IntArray
+from errata.panel import BoolArray, Floats, IntArray
 
 FACTS: dict[str, str] = {
     "err(1)": "yesterday's miss at this hour",
@@ -66,7 +66,7 @@ START = len(TOKENS)
 MAX_TOKENS = 6
 
 
-def allowed(open_slots: FloatArray, used: int, facts: BoolArray) -> BoolArray:
+def allowed(open_slots: Floats, used: int, facts: BoolArray) -> BoolArray:
     """Which tokens each unfinished program may use next.
 
     Args:
@@ -122,7 +122,7 @@ def _describe(tokens: list[int]) -> tuple[str, list[int]]:
 
 
 Program = tuple[int, ...]
-Scorer = Callable[[IntArray, int], FloatArray]
+Scorer = Callable[[IntArray, int], Floats]
 """Given the tokens so far and the step, scores every possible next token."""
 
 

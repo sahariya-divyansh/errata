@@ -14,6 +14,7 @@ from __future__ import annotations
 import multiprocessing as mp
 import time
 from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
@@ -21,7 +22,7 @@ import numpy as np
 
 from errata.atoms import Atoms
 from errata.fitting import fit
-from errata.panel import BoolArray, FloatArray, IntArray
+from errata.panel import BoolArray, Floats, IntArray
 from errata.protocol import Protocol
 from errata.theory import FOUNDERS
 from errata.writers.grammar import (
@@ -57,10 +58,10 @@ _FOUNDING = [p for f in FOUNDERS for p in f.terms]
 class Exercises:
     """What was asked, what was written, and how much it helped (percent)."""
 
-    context: FloatArray  # exercises x context
+    context: Floats  # exercises x context
     owner: IntArray  # which exercise each program answered
     programs: IntArray  # programs x tokens
-    gain: FloatArray
+    gain: Floats
 
 
 class PracticeGround:
@@ -76,16 +77,14 @@ class PracticeGround:
         self.weight = 1 / usual
         self.founding = [_column(FACTS_INDEX, t) for t in _FOUNDING if t in FACTS_INDEX]
 
-    def values(self, program: Program, grids: IntArray, days: IntArray) -> FloatArray:
+    def values(self, program: Program, grids: IntArray, days: IntArray) -> Floats:
         """Run one program on some grids and days."""
         result, rest = self._run(list(program), grids, days)
         if rest:
             raise ValueError("the program has tokens left over")
         return result
 
-    def _run(
-        self, tokens: list[int], grids: IntArray, days: IntArray
-    ) -> tuple[FloatArray, list[int]]:
+    def _run(self, tokens: list[int], grids: IntArray, days: IntArray) -> tuple[Floats, list[int]]:
         name, rest = TOKENS[tokens[0]], tokens[1:]
         if name not in OPERATIONS:
             return self.facts[tokens[0] - len(OPERATIONS)][grids[:, None], days[None]], rest
@@ -101,7 +100,7 @@ class PracticeGround:
 
     def exercise(
         self, rng: np.random.Generator, network: Network | None, start: int = 230
-    ) -> tuple[FloatArray, list[Program], FloatArray]:
+    ) -> tuple[Floats, list[Program], Floats]:
         """Set one exercise, let the writer answer it, and mark the answers."""
         p = self.protocol
         today = int(rng.integers(start, self.until - AHEAD_DAYS + 1))
@@ -141,7 +140,7 @@ class PracticeGround:
         return context, answers, gains
 
     def _answers(
-        self, rng: np.random.Generator, network: Network | None, context: FloatArray
+        self, rng: np.random.Generator, network: Network | None, context: Floats
     ) -> list[Program]:
         if network is None:
             return list(dict.fromkeys(random_programs(PER_EXERCISE, self.usable, rng)))
@@ -154,11 +153,11 @@ class PracticeGround:
         answers: list[Program],
         grids: IntArray,
         days: IntArray,
-        left: FloatArray,
+        left: Floats,
         learn: BoolArray,
         hidden: int,
-        ages: FloatArray,
-    ) -> FloatArray:
+        ages: Floats,
+    ) -> Floats:
         """Fit each answer to the leftovers it was shown, then score it on days it was not."""
         weight = self.weight[grids][:, None, None]
         seen = int(learn.sum())
@@ -196,7 +195,7 @@ _ground: PracticeGround | None = None
 _network: Network | None = None
 
 
-def _work(job: tuple[int, int, int]) -> list[tuple[FloatArray, list[Program], FloatArray]]:
+def _work(job: tuple[int, int, int]) -> list[tuple[Floats, list[Program], Floats]]:
     seed, count, start = job
     if _ground is None:
         raise RuntimeError("workers must be forked after the practice ground is ready")
@@ -228,12 +227,12 @@ def practise(
     )
 
 
-def fresh_weights(seed: int) -> dict[str, FloatArray]:
+def fresh_weights(seed: int) -> dict[str, Floats]:
     """A network that knows nothing."""
     rng = np.random.default_rng(seed)
     tokens = len(TOKENS)
 
-    def matrix(rows: int, columns: int) -> FloatArray:
+    def matrix(rows: int, columns: int) -> Floats:
         return (rng.standard_normal((rows, columns)) / np.sqrt(rows)).astype(np.float32)
 
     weights = {
@@ -260,16 +259,32 @@ def fresh_weights(seed: int) -> dict[str, FloatArray]:
 
 
 def learn(
-    weights: dict[str, FloatArray],
+    weights: dict[str, Floats],
     exercises: list[Exercises],
     usable: BoolArray,
     *,
     epochs: int,
     seed: int,
     rate: float = 2e-3,
-    log: Callable[[str], None] = print,
-) -> dict[str, FloatArray]:
-    """Improve the network on finished exercises."""
+) -> dict[str, Floats]:
+    """Improve the network on finished exercises.
+
+    Runs in a process of its own: JAX starts threads, and the practice workers are forked,
+    and those two do not mix.
+    """
+    with ProcessPoolExecutor(1, mp_context=mp.get_context("spawn")) as apart:
+        done = apart.submit(_learn, weights, exercises, usable, epochs, seed, rate)
+        return done.result()
+
+
+def _learn(
+    weights: dict[str, Floats],
+    exercises: list[Exercises],
+    usable: BoolArray,
+    epochs: int,
+    seed: int,
+    rate: float,
+) -> dict[str, Floats]:
     import jax
     import jax.numpy as jnp
     import optax
@@ -322,15 +337,12 @@ def learn(
         change, state = optimiser.update(slope, state, w)
         return optax.apply_updates(w, change), state, value
 
-    rng, begun = np.random.default_rng(seed), time.time()
-    total = 0.0
-    for step in range(steps):
+    rng = np.random.default_rng(seed)
+    for _ in range(steps):
         pick = rng.integers(0, len(programs), batch)
-        w, state, value = update(
+        w, state, _ = update(
             w, state, context[owner[pick]], programs[pick], masks[pick], credit[pick], target[pick]
         )
-        total += float(value) if step % 20 == 0 else 0.0
-    log(f"  {steps} steps on {len(programs):,} theories in {time.time() - begun:.0f}s")
     return {k: np.asarray(v) for k, v in w.items()}
 
 
@@ -344,7 +356,7 @@ def _token_masks(programs: IntArray, usable: BoolArray) -> BoolArray:
     return masks
 
 
-def _credit(owner: IntArray, gain: FloatArray, exercises: int) -> FloatArray:
+def _credit(owner: IntArray, gain: Floats, exercises: int) -> Floats:
     """Praise in proportion to how far a theory beat its rivals in the same exercise."""
     count = np.bincount(owner, minlength=exercises)
     mean = np.bincount(owner, gain, minlength=exercises) / np.maximum(count, 1)
@@ -352,8 +364,8 @@ def _credit(owner: IntArray, gain: FloatArray, exercises: int) -> FloatArray:
         np.bincount(owner, (gain - mean[owner]) ** 2, minlength=exercises) / np.maximum(count, 1)
     )
     ahead = (gain - mean[owner]) / (spread[owner] + 0.05)
-    praise: FloatArray = np.where(gain > 0, np.exp(np.clip(ahead, -4, 3) / 0.8), 0.0)
-    return (praise / praise.mean()).astype(np.float32)  # type: ignore[return-value]
+    praise: Floats = np.where(gain > 0, np.exp(np.clip(ahead, -4, 3) / 0.8), 0.0)
+    return (praise / praise.mean()).astype(np.float32)
 
 
 def train(
@@ -378,7 +390,7 @@ def train(
             f"{helped:.0%} helped, average {batch.gain.mean():+.3f}%"
         )
         memory = [*memory[-3:], batch]
-        weights = learn(weights, memory, ground.usable, epochs=epochs, seed=seed + number, log=log)
+        weights = learn(weights, memory, ground.usable, epochs=epochs, seed=seed + number)
         network = Network(weights)
     if network is None:
         raise ValueError("training needs at least one round")

@@ -36,6 +36,7 @@ FIELDS = tuple(COLUMNS.values())
 _PACIFIC, _MOUNTAIN = "America/Los_Angeles", "America/Denver"
 _CENTRAL, _EASTERN = "America/Chicago", "America/New_York"
 _ARIZONA = "America/Phoenix"
+_EASTERN_FIXED = "Etc/GMT+5"  # Eastern standard time all year.
 
 STATIONS: dict[str, tuple[str, tuple[str, ...]]] = {
     "AECI": (_CENTRAL, ("KSGF",)),
@@ -46,16 +47,16 @@ STATIONS: dict[str, tuple[str, tuple[str, ...]]] = {
     "CISO": (_PACIFIC, ("KONT", "KFAT", "KSJC")),
     "CPLE": (_EASTERN, ("KRDU",)),
     "DUK": (_EASTERN, ("KCLT",)),
-    "EPE": (_MOUNTAIN, ("KELP",)),
+    "EPE": (_ARIZONA, ("KELP",)),
     "ERCO": (_CENTRAL, ("KDFW", "KIAH", "KSAT")),
     "FMPP": (_EASTERN, ("KMCO",)),
     "FPL": (_EASTERN, ("KMIA", "KPBI")),
-    "IPCO": (_MOUNTAIN, ("KBOI",)),
+    "IPCO": (_PACIFIC, ("KBOI",)),
     "ISNE": (_EASTERN, ("KBOS", "KBDL")),
     "JEA": (_EASTERN, ("KJAX",)),
     "LDWP": (_PACIFIC, ("KBUR",)),
-    "LGEE": (_EASTERN, ("KSDF",)),
-    "MISO": (_EASTERN, ("KMSP", "KDTW", "KIND")),
+    "LGEE": (_EASTERN_FIXED, ("KSDF",)),
+    "MISO": (_EASTERN_FIXED, ("KMSP", "KDTW", "KIND")),
     "NEVP": (_PACIFIC, ("KLAS",)),
     "NWMT": (_MOUNTAIN, ("KBIL",)),
     "NYIS": (_EASTERN, ("KLGA",)),
@@ -63,19 +64,24 @@ STATIONS: dict[str, tuple[str, tuple[str, ...]]] = {
     "PACW": (_PACIFIC, ("KSLE",)),
     "PGE": (_PACIFIC, ("KPDX",)),
     "PJM": (_EASTERN, ("KPHL", "KCMH", "KORD")),
-    "PNM": (_MOUNTAIN, ("KABQ",)),
+    "PNM": (_ARIZONA, ("KABQ",)),
     "PSCO": (_MOUNTAIN, ("KDEN",)),
     "SC": (_EASTERN, ("KMYR",)),
     "SCEG": (_EASTERN, ("KCAE",)),
     "SCL": (_PACIFIC, ("KBFI",)),
-    "SOCO": (_EASTERN, ("KATL", "KBHM")),
+    "SOCO": (_CENTRAL, ("KATL", "KBHM")),
     "SRP": (_ARIZONA, ("KPHX",)),
     "SWPP": (_CENTRAL, ("KOKC", "KMCI")),
     "TEC": (_EASTERN, ("KTPA",)),
     "TEPC": (_ARIZONA, ("KTUS",)),
     "TVA": (_CENTRAL, ("KBNA", "KMEM")),
 }
-"""Each grid's clock and one to three airports near its largest cities, averaged."""
+"""Each grid's clock and one to three airports near its largest cities, averaged.
+
+Clocks are the ones the grids report in, checked against the UTC column of EIA-930. Six differ
+from local time: Idaho reports in Pacific time, for instance, and the Midwest never moves its
+clocks forward.
+"""
 
 
 class BusyError(RuntimeError):
@@ -140,7 +146,8 @@ def download(
         parse_dates=["runtime", "ftime"],
     )
     hour = table["runtime"].dt.hour
-    return table[(hour <= ISSUED_BY_HOUR) | (hour >= 18)].reset_index(drop=True)
+    usable: pd.DataFrame = table[(hour <= ISSUED_BY_HOUR) | (hour >= 18)]
+    return usable.reset_index(drop=True)
 
 
 def collect(
@@ -223,3 +230,28 @@ def _station_days(table: pd.DataFrame, clock: str, first: date, days: int) -> Fl
             if known.sum() >= 2:
                 out[index, :, column] = np.interp(wanted, issued[known], series[known])
     return out
+
+
+def extend(
+    weather: Weather,
+    streams: tuple[str, ...],
+    until: date,
+    *,
+    client: httpx.Client | None = None,
+    pause: Callable[[float], None] = time.sleep,
+) -> Weather:
+    """``weather`` with every day after its end up to and including ``until``."""
+    have = next(iter(weather.values.values())).shape[1]
+    first = weather.first_day + timedelta(days=have)
+    if first > until:
+        return weather
+    http = client or httpx.Client(timeout=120, follow_redirects=True)
+    tables = {}
+    for station in stations(streams):
+        tables[station] = download(station, first, until, client=http, pause=pause)
+        pause(1.5)
+    recent = to_grid(streams, first, until, tables)
+    return Weather(
+        weather.first_day,
+        {k: np.concatenate([v, recent.values[k]], axis=1) for k, v in weather.values.items()},
+    )

@@ -17,7 +17,7 @@ import httpx
 import numpy as np
 import pandas as pd
 
-from errata.panel import HOURS, Panel
+from errata.panel import HOURS, FloatArray, Panel
 
 ARCHIVE = "https://zenodo.org/records/25447382/files"
 CHECKSUMS: dict[str, str] = {
@@ -138,12 +138,21 @@ def to_panel(table: pd.DataFrame, first_day: date = FIRST_DAY) -> Panel:
     demand, forecast = np.full(shape, np.nan), np.full(shape, np.nan)
     demand[cells] = pd.to_numeric(table["demand"], errors="coerce").to_numpy()
     forecast[cells] = pd.to_numeric(table["forecast"], errors="coerce").to_numpy()
+    return Panel(tuple(streams), first_day, *blank_bad_hours(demand, forecast))
+
+
+def blank_bad_hours(
+    demand: FloatArray, forecast: FloatArray, *, keep_waiting: bool = False
+) -> tuple[FloatArray, FloatArray]:
+    """Blank both values where they cannot describe the same thing.
+
+    With ``keep_waiting``, an hour whose demand is not known yet keeps its forecast.
+    """
     with np.errstate(invalid="ignore", divide="ignore"):
         ratio = forecast / demand
         good = (demand > 0) & (forecast > 0) & (ratio >= 0.5) & (ratio <= 2.0)
-    demand[~good] = np.nan
-    forecast[~good] = np.nan
-    return Panel(tuple(streams), first_day, demand, forecast)
+        waiting = keep_waiting & np.isnan(demand) & (forecast > 0)
+    return np.where(good, demand, np.nan), np.where(good | waiting, forecast, np.nan)
 
 
 def choose_streams(panel: Panel, before: date = SELECTION_ENDS) -> list[str]:

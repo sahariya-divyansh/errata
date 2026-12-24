@@ -18,13 +18,15 @@ from rich.console import Console
 from rich.table import Table
 
 from errata import eia930, export
-from errata import weather as weather_source
+from errata import weather as sky
+from errata.atoms import Atoms
 from errata.ledger import Ledger, LedgerError, canonical_json
 from errata.panel import Panel
 from errata.protocol import PROTOCOLS
 from errata.replay import Replay, replay
 from errata.verdict import judge
 from errata.weather import Weather
+from errata.writers.neural import WEIGHTS
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, help=__doc__)
 console = Console()
@@ -47,15 +49,37 @@ def data(panel: PanelPath = CACHE / "panel.npz", archives: Path = CACHE / "eia93
 
 @app.command()
 def weather(panel: PanelPath = CACHE / "panel.npz", folder: Path = CACHE / "weather") -> None:
-    """Download day-ahead weather for every grid. Carries on if it was interrupted."""
+    """Download each morning's weather forecast for every grid. Safe to interrupt."""
     world = Panel.load(panel)
     try:
-        found = weather_source.fetch(world.streams, world.first_day, world.last_day, folder)
-    except weather_source.LimitError as error:
-        console.print(f"[yellow]Stopped:[/] {error} Run this again later to carry on.")
+        found = sky.collect(world.streams, world.first_day, world.last_day, folder)
+    except sky.BusyError as error:
+        console.print(f"[yellow]Stopped:[/] {error}. Run this again later to carry on.")
         raise typer.Exit(1) from error
     found.save(CACHE / "weather.npz")
     console.print(f"Weather for {len(world.streams)} grids saved")
+
+
+@app.command()
+def train(
+    until: Annotated[datetime, typer.Option(help="The writer may study days before this one.")],
+    out: Annotated[Path, typer.Option(help="Where to put the finished network.")] = WEIGHTS,
+    panel: PanelPath = CACHE / "panel.npz",
+    rounds: int = 6,
+    exercises: int = 2000,
+) -> None:
+    """Teach the theory writer from nothing. Needs the `train` extra and about 20 minutes."""
+    from errata.training import PracticeGround
+    from errata.training import train as school
+
+    world, p = Panel.load(panel), PROTOCOLS["development"]
+    atoms = Atoms(world, p.reference_days, p.first_hour, Weather.load(CACHE / "weather.npz"))
+    last = min((until.date() - world.first_day).days, world.days)
+    network = school(
+        PracticeGround(atoms, p, last), rounds=rounds, exercises=exercises, log=console.print
+    )
+    network.save(out)
+    console.print(f"{network.size:,} numbers learned from nothing, saved to {out}")
 
 
 @app.command()
@@ -69,9 +93,11 @@ def practice(
     ] = None,
 ) -> None:
     """Run the development window. Use this to try ideas; it is never evidence."""
-    sky = Weather.load(CACHE / "weather.npz") if use_weather else None
+    forecast = Weather.load(CACHE / "weather.npz") if use_weather else None
     _show(
-        replay(Panel.load(panel), PROTOCOLS["development"], weather=sky, model_budget=model_budget)
+        replay(
+            Panel.load(panel), PROTOCOLS["development"], weather=forecast, model_budget=model_budget
+        )
     )
 
 

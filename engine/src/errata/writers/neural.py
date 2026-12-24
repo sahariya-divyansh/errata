@@ -19,7 +19,7 @@ import numpy as np
 
 from errata.atoms import Atoms
 from errata.language import TheoryError, canonical, evaluate
-from errata.panel import BoolArray, FloatArray, IntArray
+from errata.panel import BoolArray, Floats, IntArray
 from errata.theory import Theory
 from errata.writers.base import Briefing
 from errata.writers.grammar import (
@@ -49,7 +49,7 @@ def facts_in(atoms: Atoms) -> BoolArray:
     return np.array([t in OPERATIONS or t not in WEATHER_FACTS or weather for t in TOKENS])
 
 
-def fact_values(atoms: Atoms) -> FloatArray:
+def fact_values(atoms: Atoms) -> Floats:
     """Every fact as ``facts x streams x days x hours``. Unavailable ones stay zero."""
     usable = facts_in(atoms)[len(OPERATIONS) :]
     shape = atoms.error[:, :, atoms.window].shape
@@ -57,10 +57,10 @@ def fact_values(atoms: Atoms) -> FloatArray:
     for row, (fact, known) in enumerate(zip(FACTS, usable, strict=True)):
         if known:
             values[row] = evaluate(fact, atoms)
-    return values  # type: ignore[return-value]
+    return values
 
 
-def signature(facts: FloatArray, leftover: FloatArray, days: IntArray) -> FloatArray:
+def signature(facts: Floats, leftover: Floats, days: IntArray) -> Floats:
     """How strongly each fact lines up with the leftover miss, by part of the day.
 
     The past is cut into two halves and the weaker link counts, so a one-off does not look like
@@ -83,11 +83,11 @@ def signature(facts: FloatArray, leftover: FloatArray, days: IntArray) -> FloatA
         halves.append(np.stack(links))
     first, second = halves
     same_way = np.where(first * second > 0, np.minimum(np.abs(first), np.abs(second)), 0.0)
-    result: FloatArray = 10 * np.sqrt((same_way**2).mean(axis=2)).ravel()
+    result: Floats = 10 * np.sqrt((same_way**2).mean(axis=2)).ravel()
     return result
 
 
-def mentions(terms: Iterable[str]) -> FloatArray:
+def mentions(terms: Iterable[str]) -> Floats:
     """Which facts the living theories already use."""
     used = set()
     for term in terms:
@@ -101,35 +101,40 @@ def mentions(terms: Iterable[str]) -> FloatArray:
 class Network:
     """A gated recurrent network, with one head that writes and one that judges."""
 
-    weights: Mapping[str, FloatArray]
+    weights: Mapping[str, Floats]
 
     @classmethod
     def load(cls, path: Path = WEIGHTS) -> Network:
         with np.load(path, allow_pickle=False) as raw:
             return cls({name: raw[name].astype(np.float32) for name in raw.files})
 
+    def save(self, path: Path) -> None:
+        """Half precision is plenty and keeps the file small enough to commit."""
+        halves = {k: v.astype(np.float16) for k, v in self.weights.items()}
+        np.savez_compressed(path, **halves)  # type: ignore[arg-type]
+
     @property
     def size(self) -> int:
         return sum(int(w.size) for w in self.weights.values())
 
-    def begin(self, context: FloatArray) -> tuple[FloatArray, FloatArray]:
+    def begin(self, context: Floats) -> tuple[Floats, Floats]:
         """First hidden state and the reminder of the context given at every step."""
         w = self.weights
         note = np.tanh(context @ w["note"] + w["note_b"])
         return np.tanh(note @ w["start"] + w["start_b"]), note
 
-    def step(self, hidden: FloatArray, note: FloatArray, token: IntArray) -> FloatArray:
+    def step(self, hidden: Floats, note: Floats, token: IntArray) -> Floats:
         w = self.weights
         x = np.concatenate([w["embed"][token], note], axis=1)
         update = _sigmoid(x @ w["xz"] + hidden @ w["hz"] + w["bz"])
         reset = _sigmoid(x @ w["xr"] + hidden @ w["hr"] + w["br"])
         fresh = np.tanh(x @ w["xh"] + (reset * hidden) @ w["hh"] + w["bh"])
-        result: FloatArray = (1 - update) * hidden + update * fresh
+        result: Floats = (1 - update) * hidden + update * fresh
         return result
 
     def write(
         self,
-        context: FloatArray,
+        context: Floats,
         count: int,
         facts: BoolArray,
         rng: np.random.Generator,
@@ -139,15 +144,15 @@ class Network:
         hidden, note = self.begin(np.tile(context, (count, 1)).astype(np.float32))
         state = {"hidden": hidden}
 
-        def score(tokens: IntArray, step: int) -> FloatArray:
+        def score(tokens: IntArray, step: int) -> Floats:
             last = np.full(count, START) if step == 0 else np.maximum(tokens[:, step - 1], 0)
             state["hidden"] = self.step(state["hidden"], note, last)
-            logits: FloatArray = state["hidden"] @ self.weights["out"] + self.weights["out_b"]
+            logits: Floats = state["hidden"] @ self.weights["out"] + self.weights["out_b"]
             return logits / heat
 
         return sample(count, facts, rng, score)
 
-    def judge(self, context: FloatArray, programs: list[Program]) -> FloatArray:
+    def judge(self, context: Floats, programs: list[Program]) -> Floats:
         """The network's hunch about how much each program will help, in percent."""
         tokens = pad(programs)
         count = len(programs)
@@ -158,7 +163,7 @@ class Network:
             hidden = np.where(live, self.step(hidden, note, np.maximum(last, 0)), hidden)
         w = self.weights
         layer = np.tanh(np.concatenate([hidden, note], axis=1) @ w["judge"] + w["judge_b"])
-        result: FloatArray = (layer @ w["verdict"] + w["verdict_b"])[:, 0]
+        result: Floats = (layer @ w["verdict"] + w["verdict_b"])[:, 0]
         return result
 
 
@@ -172,7 +177,7 @@ class NeuralWriter:
         self.network = network or Network.load()
 
     @cached_property
-    def _facts(self) -> FloatArray:
+    def _facts(self) -> Floats:
         return fact_values(self._atoms)
 
     def propose(self, briefing: Briefing, count: int) -> list[Theory]:
@@ -221,6 +226,6 @@ def _theory(program: Program, term: str, hunch: float) -> Theory:
     )
 
 
-def _sigmoid(x: FloatArray) -> FloatArray:
-    result: FloatArray = 1 / (1 + np.exp(-np.clip(x, -30, 30)))
+def _sigmoid(x: Floats) -> Floats:
+    result: Floats = 1 / (1 + np.exp(-np.clip(x, -30, 30)))
     return result

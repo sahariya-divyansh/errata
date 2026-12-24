@@ -19,6 +19,7 @@ dependencies = [
 
 [project.optional-dependencies]
 llm = ["anthropic>=2.20,<3"]
+train = ["jax>=0.7", "optax>=0.2.5"]
 
 [project.scripts]
 errata = "errata.cli:app"
@@ -50,6 +51,10 @@ python_version = "3.12"
 strict = true
 files = ["src/errata"]
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["optax.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

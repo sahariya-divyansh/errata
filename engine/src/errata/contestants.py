@@ -50,6 +50,9 @@ RULE_TERMS: tuple[str, ...] = (
 )
 """What a careful analyst would put in a standard error-correction model on day one."""
 
+RULE_WEATHER_TERMS: tuple[str, ...] = ("heat", "chill", "sun", "warming(1)")
+"""Added when there is weather, so that the Mind gets no head start on common knowledge."""
+
 
 @dataclass
 class Member:
@@ -77,7 +80,12 @@ class Contestant:
     """Forecasts a week at a time using only what was known when the week began."""
 
     def __init__(
-        self, name: Name, atoms: Atoms, protocol: Protocol, writer: Writer | None = None
+        self,
+        name: Name,
+        atoms: Atoms,
+        protocol: Protocol,
+        writer: Writer | None = None,
+        pool: list[tuple[Theory, int]] | None = None,
     ) -> None:
         self.name = name
         self.protocol = protocol
@@ -92,10 +100,11 @@ class Contestant:
         usual = np.nanmean(np.abs(self.y[:, : protocol.reference_days]), axis=(1, 2))
         self._weight = 1 / usual
         if name in ("twin", "mind", "blind"):
-            for theory in FOUNDERS:
-                self.alive.append(self._member(theory, born=0))
+            for theory, born in pool or [(theory, 0) for theory in FOUNDERS]:
+                self.alive.append(self._member(theory, born))
         elif name == "rule":
-            self._rule = np.stack([evaluate(t, atoms) for t in RULE_TERMS], axis=-1)
+            terms = RULE_TERMS + (RULE_WEATHER_TERMS if "heat" in atoms.names else ())
+            self._rule = np.stack([evaluate(t, atoms) for t in terms], axis=-1)
 
     # The weekly cycle.
 

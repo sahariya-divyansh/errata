@@ -5,11 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
 
 FloatArray = NDArray[np.float64]
+Floats = NDArray[np.floating[Any]]
+"""Either precision. The neural network works in 32 bits."""
 BoolArray = NDArray[np.bool_]
 IntArray = NDArray[np.int64]
 
