@@ -27,6 +27,15 @@ neg(fc_shape)                   # quiet hours are misjudged (Season 1's one less
 | `weekday(n)` | 1 on that weekday, Monday is 0 |
 | `weekend`, `holiday`, `before_holiday`, `after_holiday` | 1 or 0 |
 
+With weather switched on, five more facts exist. All are what was forecast 24 hours before
+each hour, never what happened:
+
+| Name | Meaning |
+|---|---|
+| `heat`, `chill` | Tens of degrees Celsius above or below 18 |
+| `warming(n)` | Tens of degrees warmer than `n` days ago |
+| `sun`, `humid` | Sunshine, and dew point relative to 18 degrees |
+
 `n` is a plain whole number. Lags run from 1 to 28.
 
 ## Operations

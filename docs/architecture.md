@@ -14,6 +14,7 @@ engine/  ->  record/  ->  web/
 |---|---|
 | `eia930` | Download the pinned archive, check it, grid it, blank bad hours, choose grids |
 | `panel` | The data type everyone shares: grids x days x hours |
+| `weather` | Day-ahead weather as it was forecast, with resumable downloads |
 | `atoms` | Every fact a theory may read. The only place demand is shifted back in time |
 | `language` | Parse and evaluate theories against an allow-list |
 | `theory` | What a theory is, and the four founding ones |

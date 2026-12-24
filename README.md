@@ -93,6 +93,22 @@ before the event. Weather, which drives demand, is not an input yet. On the 2025
 strong machine-learning model beat the Twin by only about 1% with the same inputs, so a 5% win
 needs new information as well as a better writer.
 
+## What comes next
+
+Season 2 gives the Mind two things Season 1 lacked: weather and a language model. Both are
+built and tested on made-up worlds, and neither has been run on real data yet.
+
+```bash
+cd engine
+uv run errata weather                              # day-ahead weather, resumable
+uv run errata practice --weather                   # does weather raise the ceiling?
+uv run errata practice --weather --model-budget 10 # Claude writes, $10 at most
+```
+
+If practice looks promising, the rules are sealed again and the test runs on days that have
+not happened yet. That needs a free [EIA API key](https://www.eia.gov/opendata/), because the
+files that need no key arrive a day too late.
+
 ## Data
 
 Hourly demand and day-ahead forecasts are from the US Energy Information Administration

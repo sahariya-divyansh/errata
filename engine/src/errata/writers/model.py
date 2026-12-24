@@ -62,6 +62,14 @@ class _Drafts(BaseModel):
 
 
 def _instructions(names: dict[str, int]) -> str:
+    weather = (
+        """
+- heat, chill: tens of degrees Celsius above or below 18. warming(n): tens of degrees warmer
+  than n days ago. sun: sunshine, 1 is bright. humid: dew point, 0 is muggy. All of these are
+  yesterday's forecasts for this hour."""
+        if "heat" in names
+        else ""
+    )
     atoms = ", ".join(f"{n}(n)" if arity else n for n, arity in sorted(names.items()))
     return f"""\
 You study why official day-ahead electricity demand forecasts are wrong. Each morning you
@@ -77,7 +85,7 @@ built from these atoms: {atoms}.
   fc_peak: today's highest forecast hour. fc_change(n): today's forecast minus n days ago.
 - hour_sin(n), hour_cos(n): n waves per day. season_sin, season_cos: one wave per year.
 - weekday(n): 1 on that weekday, Monday is 0. weekend, holiday, before_holiday,
-  after_holiday: 1 or 0.
+  after_holiday: 1 or 0.{weather}
 Combine them with + - * > >= < <= and abs, pos, neg, tanh, min(a, b), max(a, b),
 where(test, a, b). n is a whole number, up to 28 for lags. Nothing else is allowed.
 

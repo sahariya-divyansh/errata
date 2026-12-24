@@ -62,14 +62,24 @@ _MOMENTS: dict[str, str] = {
 }
 
 
+_WEATHER: dict[str, str] = {
+    "heat": "how hot it will be",
+    "chill": "how cold it will be",
+    "sun": "how sunny it will be",
+    "humid": "how humid it will be",
+    "warming(1)": "how much warmer it is than yesterday",
+    "warming(7)": "how much warmer it is than last week",
+}
+
+
 def _sentence(text: str) -> str:
     return text[0].upper() + text[1:]
 
 
-def all_ideas() -> list[Idea]:
+def all_ideas(*, weather: bool = False) -> list[Idea]:
     """Every term this writer can come up with."""
     ideas = []
-    for signal, what in _SIGNALS.items():
+    for signal, what in (_SIGNALS | _WEATHER if weather else _SIGNALS).items():
         ideas.append(Idea(signal, _sentence(what), f"Today's miss moves together with {what}."))
         for moment, when in _MOMENTS.items():
             ideas.append(
@@ -98,7 +108,7 @@ class SearchWriter:
     def __init__(self, atoms: Atoms, seed: int) -> None:
         self._atoms = atoms
         self._seed = seed
-        self._ideas = all_ideas()
+        self._ideas = all_ideas(weather="heat" in atoms.names)
 
     @cached_property
     def _values(self) -> FloatArray:

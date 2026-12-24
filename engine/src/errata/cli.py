@@ -18,11 +18,13 @@ from rich.console import Console
 from rich.table import Table
 
 from errata import eia930, export
+from errata import weather as weather_source
 from errata.ledger import Ledger, LedgerError, canonical_json
 from errata.panel import Panel
 from errata.protocol import PROTOCOLS
 from errata.replay import Replay, replay
 from errata.verdict import judge
+from errata.weather import Weather
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, help=__doc__)
 console = Console()
@@ -44,9 +46,33 @@ def data(panel: PanelPath = CACHE / "panel.npz", archives: Path = CACHE / "eia93
 
 
 @app.command()
-def practice(panel: PanelPath = CACHE / "panel.npz") -> None:
+def weather(panel: PanelPath = CACHE / "panel.npz", folder: Path = CACHE / "weather") -> None:
+    """Download day-ahead weather for every grid. Carries on if it was interrupted."""
+    world = Panel.load(panel)
+    try:
+        found = weather_source.fetch(world.streams, world.first_day, world.last_day, folder)
+    except weather_source.LimitError as error:
+        console.print(f"[yellow]Stopped:[/] {error} Run this again later to carry on.")
+        raise typer.Exit(1) from error
+    found.save(CACHE / "weather.npz")
+    console.print(f"Weather for {len(world.streams)} grids saved")
+
+
+@app.command()
+def practice(
+    panel: PanelPath = CACHE / "panel.npz",
+    use_weather: Annotated[
+        bool, typer.Option("--weather", help="Let theories see weather.")
+    ] = False,
+    model_budget: Annotated[
+        float | None, typer.Option(help="Let Claude write theories, spending at most this in USD.")
+    ] = None,
+) -> None:
     """Run the development window. Use this to try ideas; it is never evidence."""
-    _show(replay(Panel.load(panel), PROTOCOLS["development"]))
+    sky = Weather.load(CACHE / "weather.npz") if use_weather else None
+    _show(
+        replay(Panel.load(panel), PROTOCOLS["development"], weather=sky, model_budget=model_budget)
+    )
 
 
 @app.command()

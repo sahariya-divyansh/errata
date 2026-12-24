@@ -13,6 +13,7 @@ from errata.panel import FloatArray, Panel
 from errata.protocol import Protocol
 from errata.scoring import crps, daily, ranges
 from errata.stats import Gain, relative_gain
+from errata.weather import Weather
 from errata.writers import SearchWriter, Writer
 
 
@@ -54,13 +55,25 @@ class Replay:
 
 
 def run_contestant(
-    name: Name, panel: Panel, protocol: Protocol, writer: Writer | None = None
+    name: Name,
+    panel: Panel,
+    protocol: Protocol,
+    writer: Writer | None = None,
+    weather: Weather | None = None,
+    model_budget: float | None = None,
 ) -> tuple[Run, FloatArray]:
-    """Run one contestant from burn-in to the end. Also returns its burn-in losses."""
-    atoms = Atoms(panel, protocol.reference_days, protocol.first_hour)
+    """Run one contestant from burn-in to the end. Also returns its burn-in losses.
+
+    With ``model_budget``, a language model writes the theories and may spend that many dollars.
+    """
+    atoms = Atoms(panel, protocol.reference_days, protocol.first_hour, weather)
     learns = name in ("mind", "blind")
     if learns and writer is None:
         writer = SearchWriter(atoms, protocol.seed)
+        if model_budget is not None:
+            from errata.writers.model import Budget, ModelWriter  # Needs the `llm` extra.
+
+            writer = ModelWriter(Budget(model_budget))
     contestant = Contestant(name, atoms, protocol, writer if learns else None)
 
     start = panel.index_of(protocol.learning_starts)
@@ -100,10 +113,22 @@ def _score(misses: FloatArray, offsets: FloatArray, days: slice) -> FloatArray:
     return np.concatenate(weeks, axis=1)
 
 
-def replay(panel: Panel, protocol: Protocol, names: tuple[Name, ...] = NAMES) -> Replay:
-    """Run every contestant over the same history, in parallel."""
+def replay(
+    panel: Panel,
+    protocol: Protocol,
+    names: tuple[Name, ...] = NAMES,
+    weather: Weather | None = None,
+    model_budget: float | None = None,
+) -> Replay:
+    """Run every contestant over the same history, in parallel.
+
+    A ``model_budget`` is shared equally by the two contestants that write theories.
+    """
+    share = None if model_budget is None else model_budget / 2
     with ProcessPoolExecutor(max_workers=4) as pool:
-        jobs = {n: pool.submit(run_contestant, n, panel, protocol) for n in names}
+        jobs = {
+            n: pool.submit(run_contestant, n, panel, protocol, None, weather, share) for n in names
+        }
         done = {n: job.result() for n, job in jobs.items()}
     unit = np.nanmean(done["official"][1], axis=1)
     return Replay(

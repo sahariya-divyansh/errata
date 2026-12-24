@@ -15,8 +15,11 @@ import numpy as np
 
 from errata.holidays import is_holiday
 from errata.panel import HOURS, FloatArray, Panel
+from errata.weather import Weather
 
 MAX_LAG = 28
+COMFORT = 18.0
+"""Degrees Celsius at which buildings need neither heating nor cooling."""
 
 
 class Atoms:
@@ -26,7 +29,13 @@ class Atoms:
     value of ``0.02`` means two percent of a normal hour whether the grid is Texas or Tampa.
     """
 
-    def __init__(self, panel: Panel, reference_days: int, first_hour: int = 1) -> None:
+    def __init__(
+        self,
+        panel: Panel,
+        reference_days: int,
+        first_hour: int = 1,
+        weather: Weather | None = None,
+    ) -> None:
         self.panel = panel
         self._reference = reference_days
         self.scale: FloatArray = np.nanmean(panel.demand[:, :reference_days], axis=(1, 2))
@@ -58,6 +67,8 @@ class Atoms:
             "after_holiday": (lambda: self._calendar(lambda d: is_holiday(d - _DAY)), 0),
             "before_holiday": (lambda: self._calendar(lambda d: is_holiday(d + _DAY)), 0),
         }
+        if weather is not None:
+            self._add_weather(weather)
 
     @property
     def names(self) -> dict[str, int]:
@@ -121,6 +132,34 @@ class Atoms:
         change = now - self._past(now, lag)
         change[:, :lag] = 0.0
         return change
+
+    # Weather atoms. Values were forecast a day ahead, so today's may be used today.
+
+    def _add_weather(self, weather: Weather) -> None:
+        shape = self.error.shape
+        if weather.first_day != self.panel.first_day or any(
+            v.shape != shape for v in weather.values.values()
+        ):
+            raise ValueError("the weather does not cover the same grids and days as the panel")
+        temperature = weather.values["temperature"]
+        usual = np.where(np.isfinite(temperature), temperature, COMFORT)
+        heat, chill = np.maximum(usual - COMFORT, 0) / 10, np.maximum(COMFORT - usual, 0) / 10
+        sun = self._fill(weather.values["sunshine"]) / 500
+        damp = self._fill(weather.values["dew_point"] - COMFORT) / 10
+        self._table |= {
+            "heat": (lambda: heat, 0),
+            "chill": (lambda: chill, 0),
+            "sun": (lambda: sun, 0),
+            "humid": (lambda: damp, 0),
+            "warming": (lambda n: self._warming(usual, n), 1),
+        }
+
+    def _warming(self, temperature: FloatArray, days: int) -> FloatArray:
+        change = np.zeros_like(temperature)
+        if not 1 <= days <= MAX_LAG:
+            raise ValueError(f"a change needs between 1 and {MAX_LAG} days")
+        change[:, days:] = temperature[:, days:] - temperature[:, :-days]
+        return change / 10
 
     # Calendar atoms.
 
