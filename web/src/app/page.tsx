@@ -105,7 +105,7 @@ export default function Home() {
             <p>
               In practice seasons the Mind now leads its Twin by {percent(average(practice.windows["2025"]))}{" "}
               on late 2025 and {percent(average(practice.windows["2026"]))} on late 2026, averaged over
-              three runs each. That is real learning, and still short of the{" "}
+              three runs each. That is promising, and still short of the{" "}
               {percent(season.protocol.min_gain_over_twin, 0)} it needs. Practice proves nothing, so the
               real test is live.
             </p>

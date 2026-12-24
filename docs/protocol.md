@@ -14,8 +14,8 @@ Every morning, for 36 US grids, predict how far actual demand will be from the o
 day-ahead forecast, for each hour from noon to midnight local time.
 
 **What is known that morning:** the calendar, the operator's forecast for today, the weather
-forecast issued overnight, and actual demand up to yesterday midnight. EIA-930 reports are due by 7 a.m. Eastern and contain exactly
-that. A [test](../engine/tests/test_fairness.py) rewrites the future and checks that no
+forecast issued overnight, and actual demand up to yesterday midnight. EIA-930 reports are due by
+7 a.m. Eastern and contain exactly that. A [test](../engine/tests/test_fairness.py) rewrites the future and checks that no
 theory's value for today moves.
 
 **Which grids:** chosen by rule on 2024 data only: at least 1 GW of mean demand, 95% usable
@@ -38,7 +38,8 @@ learning.
 ## The hidden exam
 
 One week in two is never shown to a theory writer. Each Monday up to 24 ideas are tried on
-visible weeks, and the best three sit the exam. The blind writer's ideas go in untried, because
+visible weeks, and the best six sit the exam. Up to three that pass are kept. An idea that fails
+is left alone for twelve weeks. The blind writer's ideas go in untried, because
 trying them would show it its mistakes.
 
 The exam walks through the past year in six steps. At each step the models are fitted on what
@@ -109,5 +110,7 @@ and Twin are the same forecaster, so days before 28 December are a rehearsal.
 - **Readings get revised.** Live days are marked with the first complete reading and never
   re-marked.
 - **One country, one kind of data.**
-- **The exam weeks are reused** within a season. Writers learn only pass or fail, and the
-  error budget covers every sitting, but a new season should use new weeks.
+- **The exam weeks are reused** within a season. Writers learn only pass or fail, but with
+  six sittings a week at p < 0.05 some lessons will be luck. A new season should use new weeks.
+- **Luck matters.** The same practice season played with three seeds gave leads from 0.8% to 2.4%
+  on 2025 and from 3.2% to 3.8% on 2026. The live season is a single run.
