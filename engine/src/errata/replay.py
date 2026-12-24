@@ -63,9 +63,10 @@ def make_writer(
 ) -> Writer:
     """``search`` combines building blocks, ``network`` is our own, ``model`` is Claude."""
     if choice == "network":
-        from errata.writers.neural import NeuralWriter
+        from errata.writers.neural import Network, NeuralWriter, schooled_before
 
-        return NeuralWriter(atoms, protocol.seed)
+        network = Network.load(schooled_before(protocol.learning_starts))
+        return NeuralWriter(atoms, protocol.seed, network)
     if choice == "model":
         from errata.writers.model import Budget, ModelWriter  # Needs the `llm` extra.
 

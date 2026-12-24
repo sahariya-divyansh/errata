@@ -25,7 +25,7 @@ export interface PracticeRun {
 const read = <T>(...path: string[]) =>
   JSON.parse(readFileSync(join(process.cwd(), "public", ...path), "utf8")) as T;
 
-export const loadSchool = () => read<School>("school", "weights.json");
+export const loadSchool = () => read<School>("school", "network.json");
 export const loadExam = () => read<Exam>("school", "exam.json");
 export const loadPracticeRuns = () =>
   read<{ windows: Record<"2025" | "2026", PracticeRun[]> }>("practice", "seeds.json");

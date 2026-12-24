@@ -28,7 +28,7 @@ from errata.protocol import DEVELOPMENT, LIVE, PRACTICE
 from errata.replay import Replay, WriterChoice, make_writer, replay
 from errata.verdict import judge
 from errata.weather import Weather
-from errata.writers.neural import WEIGHTS, Network
+from errata.writers.neural import NETWORKS, Network, schooled_before
 
 app = typer.Typer(
     no_args_is_help=True, add_completion=False, help=__doc__, pretty_exceptions_enable=False
@@ -69,7 +69,7 @@ def weather(panel: PanelPath = CACHE / "panel.npz", folder: Path = CACHE / "weat
 @app.command()
 def train(
     until: Annotated[datetime, typer.Option(help="The writer may study days before this one.")],
-    out: Annotated[Path, typer.Option(help="Where to put the finished network.")] = WEIGHTS,
+    out: Annotated[Path, typer.Option(help="Folder for the finished network.")] = NETWORKS,
     panel: PanelPath = HISTORY / "panel.npz",
     rounds: int = 6,
     exercises: int = 2000,
@@ -88,21 +88,23 @@ def train(
         diary=CACHE / f"school-{world.day_at(last - 1)}",
         log=console.print,
     )
-    network.save(out)
-    school_report = {
-        "studied_until": world.day_at(last - 1).isoformat(),
+    studied_until = world.day_at(last - 1).isoformat()
+    out.mkdir(parents=True, exist_ok=True)
+    network.save(out / f"{studied_until}.npz")
+    report = {
+        "studied_until": studied_until,
         "numbers": network.size,
         "minutes": round(sum(r.seconds for r in reports) / 60, 1),
         "rounds": [asdict(r) for r in reports],
     }
-    out.with_suffix(".json").write_text(json.dumps(school_report, indent=1) + "\n")
+    (out / f"{studied_until}.json").write_text(json.dumps(report, indent=1) + "\n")
     console.print(f"{network.size:,} numbers learned from nothing, saved to {out}")
 
 
 @app.command()
 def compare(
     start: Annotated[datetime, typer.Option(help="The day this network's schooling ended.")],
-    network: Annotated[Path, typer.Option(help="The network to examine.")] = WEIGHTS,
+    network: Annotated[Path | None, typer.Option(help="The network to examine.")] = None,
     out: Annotated[Path | None, typer.Option(help="Also save the result as JSON.")] = None,
     panel: PanelPath = HISTORY / "panel.npz",
     days: int = 182,
@@ -115,7 +117,7 @@ def compare(
     atoms = Atoms(world, p.reference_days, p.first_hour, Weather.load(HISTORY / "weather.npz"))
     first = world.index_of(start.date())
     ground = PracticeGround(atoms, p, min(first + days, world.days))
-    result = contest(ground, Network.load(network), start=first)
+    result = contest(ground, Network.load(network or schooled_before(start.date())), start=first)
     for name, (gain, error) in result.items():
         console.print(f"{name:22s} {gain:+.3f}% ± {error:.3f}")
     if out:
@@ -176,6 +178,7 @@ def lock(record: RecordPath = RECORD) -> None:
     season = Season.open(Ledger(record), LIVE)
     if today_in_america(datetime.now(UTC)) >= LIVE.learning_starts:
         raise typer.BadParameter("the season has started, so its rules are final")
+    network = schooled_before(LIVE.learning_starts)
     entry = season.ledger.seal(
         "protocol",
         "Rules of Season 2",
@@ -183,7 +186,8 @@ def lock(record: RecordPath = RECORD) -> None:
         canonical_json(
             {
                 **LIVE.model_dump(mode="json"),
-                "network_sha256": hashlib.sha256(WEIGHTS.read_bytes()).hexdigest(),
+                "network": network.stem,
+                "network_sha256": hashlib.sha256(network.read_bytes()).hexdigest(),
             }
         ),
     )

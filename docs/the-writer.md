@@ -61,8 +61,8 @@ The prepared data ships with the code, so this works offline and takes about 40 
 ```bash
 cd engine
 uv sync --all-groups --extra train
-uv run errata train --until 2025-06-09 --out /tmp/network.npz
-uv run errata compare --start 2025-06-09 --network /tmp/network.npz
+uv run errata train --until 2025-06-09 --out /tmp/networks
+uv run errata compare --start 2025-06-09 --network /tmp/networks/2025-06-08.npz
 ```
 
 Running it needs only NumPy ([`neural.py`](../engine/src/errata/writers/neural.py)). JAX is

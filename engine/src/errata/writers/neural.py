@@ -12,6 +12,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import date
 from functools import cached_property
 from pathlib import Path
 from textwrap import shorten
@@ -41,7 +42,19 @@ BLOCKS = 3
 """Afternoon, evening and night are summarised apart: many misses belong to one of them."""
 
 CONTEXT = len(FACTS) * (BLOCKS + 1)
-WEIGHTS = Path(__file__).with_name("weights.npz")
+NETWORKS = Path(__file__).with_name("networks")
+"""One file per finished schooling, named after the last day it studied."""
+
+
+def schooled_before(day: date) -> Path:
+    """The newest network that had finished school before ``day``.
+
+    A network must never play a season it has studied. That would look like talent and be memory.
+    """
+    ready = [p for p in sorted(NETWORKS.glob("*.npz")) if date.fromisoformat(p.stem) < day]
+    if not ready:
+        raise LookupError(f"no network finished its schooling before {day}")
+    return ready[-1]
 
 
 def facts_in(atoms: Atoms) -> BoolArray:
@@ -107,7 +120,7 @@ class Network:
     weights: Mapping[str, Floats]
 
     @classmethod
-    def load(cls, path: Path = WEIGHTS) -> Network:
+    def load(cls, path: Path) -> Network:
         with np.load(path, allow_pickle=False) as raw:
             return cls({name: raw[name].astype(np.float32) for name in raw.files})
 
@@ -173,11 +186,11 @@ class Network:
 class NeuralWriter:
     """Asks the network for many theories and passes on the ones it believes in most."""
 
-    def __init__(self, atoms: Atoms, seed: int, network: Network | None = None) -> None:
+    def __init__(self, atoms: Atoms, seed: int, network: Network) -> None:
         self._atoms = atoms
         self._seed = seed
         self._usable = facts_in(atoms)
-        self.network = network or Network.load()
+        self.network = network
 
     @cached_property
     def _facts(self) -> Floats:

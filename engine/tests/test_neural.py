@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import ast
+import json
+from datetime import date
 from pathlib import Path
 
 import numpy as np
@@ -11,12 +13,21 @@ from worlds import SMALL, sky, world
 
 from errata.atoms import Atoms
 from errata.language import evaluate
+from errata.protocol import LIVE, PRACTICE, Protocol
 from errata.theory import FOUNDERS
 from errata.writers.base import Briefing
 from errata.writers.grammar import MAX_TERMS, MAX_TOKENS, TOKENS, describe, random_programs, spell
-from errata.writers.neural import CONTEXT, Network, NeuralWriter, facts_in, mentions
+from errata.writers.neural import (
+    CONTEXT,
+    Network,
+    NeuralWriter,
+    facts_in,
+    mentions,
+    schooled_before,
+)
 
 PANEL = world(pattern=0.5, grids=3)
+NETWORK = Network.load(schooled_before(date(2025, 6, 9)))
 PLAIN = Atoms(PANEL, SMALL.reference_days, SMALL.first_hour)
 WITH_SKY = Atoms(PANEL, SMALL.reference_days, SMALL.first_hour, sky(PANEL))
 
@@ -41,20 +52,22 @@ def test_everything_it_can_spell_is_a_valid_theory(seed: int) -> None:
 
 
 def test_it_never_mentions_weather_it_does_not_have() -> None:
-    writer = NeuralWriter(PLAIN, seed=1)
+    writer = NeuralWriter(PLAIN, 1, NETWORK)
     for theory in writer.propose(briefing(PLAIN), 30):
         for term in theory.terms:
             evaluate(term, PLAIN)
 
 
 def test_the_same_seed_writes_the_same_theories() -> None:
-    first, second = (NeuralWriter(WITH_SKY, 1).propose(briefing(WITH_SKY), 10) for _ in range(2))
+    first, second = (
+        NeuralWriter(WITH_SKY, 1, NETWORK).propose(briefing(WITH_SKY), 10) for _ in range(2)
+    )
     assert first == second
     assert len({t.id for t in first}) == 10
 
 
 def test_what_it_sees_changes_what_it_writes() -> None:
-    writer = NeuralWriter(WITH_SKY, 1)
+    writer = NeuralWriter(WITH_SKY, 1, NETWORK)
     seeing = writer.propose(briefing(WITH_SKY), 10)
     blind = writer.propose(briefing(WITH_SKY, seeing=False), 10)
     assert {t.id for t in seeing} != {t.id for t in blind}
@@ -87,5 +100,15 @@ def test_school_teaches_a_planted_pattern_and_survives_a_restart(tmp_path: Path)
     assert share > 1.5 * chance
 
 
-def test_the_shipped_network_loads() -> None:
-    assert Network.load().size > 100_000
+@pytest.mark.parametrize("season", [*PRACTICE.values(), LIVE])
+def test_no_season_is_played_by_a_network_that_studied_it(season: Protocol) -> None:
+    path = schooled_before(season.learning_starts)
+    report = json.loads(path.with_suffix(".json").read_text())
+    assert date.fromisoformat(report["studied_until"]) < season.learning_starts
+    assert report["studied_until"] == path.stem
+    assert Network.load(path).size == report["numbers"]
+
+
+def test_a_season_before_any_schooling_has_no_writer() -> None:
+    with pytest.raises(LookupError):
+        schooled_before(date(2024, 1, 1))
