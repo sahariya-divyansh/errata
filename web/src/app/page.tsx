@@ -99,7 +99,8 @@ export default function Home() {
             <p>
               Then came six months it had never seen. Its best ideas cut the error by{" "}
               {exam.writers.network[0].toFixed(2)}% each. A plain search managed{" "}
-              {exam.writers.search[0].toFixed(2)}%, and random ideas {exam.writers.chance[0].toFixed(2)}%.
+              {exam.writers.search[0].toFixed(2)}%. Random ideas made it{" "}
+              {exam.writers.chance[0] < 0 ? "slightly worse" : `${exam.writers.chance[0].toFixed(2)}% better`}.
             </p>
             <p>
               <Link href="/live">Watch it forecast today, live</Link>

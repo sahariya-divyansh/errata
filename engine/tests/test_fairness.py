@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from worlds import SMALL, world
+from worlds import SMALL, sky, world
 
 from errata.atoms import Atoms
 from errata.contestants import Contestant
+from errata.exam import Schoolroom
 from errata.language import evaluate
 from errata.panel import Panel
 from errata.replay import Replay, replay, run_contestant
@@ -108,3 +109,43 @@ def test_the_writer_never_sees_an_exam_week() -> None:
     for days in seen:
         assert days.any()
         assert not (days & exam_weeks).any()
+
+
+def test_the_exam_never_studies_what_comes_after() -> None:
+    """Rewriting the last two months must not change any mark given before them."""
+    panel = world(pattern=0.5)
+    atoms = Atoms(panel, SMALL.reference_days, SMALL.first_hour)
+    mind = Contestant("mind", atoms, SMALL)
+    day = panel.index_of(SMALL.learning_starts)
+    cut = day - SMALL.train_days // 6
+    changed = mind.y.copy()
+    changed[:, cut:] *= 5
+    X = np.concatenate([m.values for m in mind.alive], axis=-1)
+    everything = np.ones(panel.days, dtype=bool)
+    marks = []
+    for y in (mind.y, changed):
+        room = Schoolroom.at(day, y, np.ones(len(y)), SMALL)
+        loss, days = room._walk(X, everything, room.hidden, steps=6)
+        marks.append(loss[days < cut])
+    assert len(marks[0]) > 20
+    np.testing.assert_array_equal(*marks)
+
+
+def test_facts_that_only_work_as_a_team_can_pass() -> None:
+    """Demand follows warmth that the operator leaves out, except where it already shows."""
+    calm = world()
+    weather = sky(calm)
+    heat = np.maximum(weather.values["temperature"] - 18, 0)
+    level = calm.forecast - calm.forecast.mean(axis=(1, 2), keepdims=True)
+    panel = Panel(
+        calm.streams, calm.first_day, calm.demand + 14 * heat - 0.12 * level, calm.forecast
+    )
+    atoms = Atoms(panel, SMALL.reference_days, SMALL.first_hour, weather)
+    mind = Contestant("mind", atoms, SMALL)
+    room = Schoolroom.at(panel.index_of(SMALL.learning_starts), mind.y, np.ones(5), SMALL)
+    pool = np.concatenate([m.values for m in mind.alive], axis=-1)
+    team = np.stack([evaluate(t, atoms) for t in ("fc", "heat")], axis=-1)
+    noise = np.stack([evaluate(t, atoms) for t in ("weekday(4)", "season_sin")], axis=-1)
+    good, bad = room.sit(pool, [team, noise])
+    assert good.passed
+    assert not bad.passed

@@ -11,7 +11,7 @@ export function SchoolChart({ school }: { school: School }) {
         {school.rounds.map((round) => (
           <li key={round.round}>
             <span className={styles.value}>{Math.round(round.helped * 100)}%</span>
-            <span className={styles.bar} style={{ height: `calc((100% - 3.6rem) * ${(round.helped / tallest).toFixed(4)})` }} />
+            <span className={styles.bar} style={{ height: `calc((100% - 4rem) * ${(round.helped / tallest).toFixed(4)})` }} />
             <span className={styles.name}>{round.round === 0 ? "Random" : `Round ${round.round}`}</span>
           </li>
         ))}

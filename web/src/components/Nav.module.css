@@ -35,9 +35,15 @@
 @media (max-width: 760px) {
   .nav {
     grid-template-columns: 1fr auto;
+    gap: 0.9rem 1rem;
     padding: 1rem 1.2rem;
   }
   .nav nav {
-    display: none;
+    order: 3;
+    grid-column: 1 / -1;
+    gap: 1.3rem;
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
   }
 }

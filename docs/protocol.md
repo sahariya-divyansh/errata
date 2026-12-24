@@ -13,8 +13,8 @@ system that may not?
 Every morning, for 36 US grids, predict how far actual demand will be from the operator's own
 day-ahead forecast, for each hour from noon to midnight local time.
 
-**What is known that morning:** the calendar, the operator's forecast for today, and actual
-demand up to yesterday midnight. EIA-930 reports are due by 7 a.m. Eastern and contain exactly
+**What is known that morning:** the calendar, the operator's forecast for today, the weather
+forecast issued overnight, and actual demand up to yesterday midnight. EIA-930 reports are due by 7 a.m. Eastern and contain exactly
 that. A [test](../engine/tests/test_fairness.py) rewrites the future and checks that no
 theory's value for today moves.
 
@@ -28,7 +28,7 @@ hours, and a typical daily error between 0.5% and 15%.
 | Mind | Yes | Yes | The claim |
 | Twin | No | | Separates learning from simply having fresher data |
 | Blind writer | Yes | No | Separates learning from simply having more tries |
-| Standard method | None | | What a careful analyst would build on day one |
+| Standard method | None | | What a careful analyst would build on day one, weather included |
 | Official | None | | The operator's own forecast |
 
 Everyone refits weekly on the same trailing year. Everyone's error range is made the same way,
@@ -37,14 +37,18 @@ learning.
 
 ## The hidden exam
 
-One week in three is never shown to a theory writer. Each round, up to eight ideas are
-screened on visible weeks and at most two sit the exam. The blind writer's ideas go in
-unscreened, because screening would show it its mistakes. An idea passes if adding it to the
-current theories lowers the error on hidden weeks in a one-sided test that gives each week one
-vote. The false-lesson budget for the whole season is 10%, split evenly over all 52 possible
-exams, so each must reach p < 0.0019.
+One week in two is never shown to a theory writer. Each Monday up to 24 ideas are tried on
+visible weeks, and the best three sit the exam. The blind writer's ideas go in untried, because
+trying them would show it its mistakes.
 
-A theory is dropped when forecasts made without it have been better for eight weeks (t > 2).
+The exam walks through the past year in six steps. At each step the models are fitted on what
+came before and marked on the hidden weeks that came after, which is how a theory will be used.
+An idea passes if adding it to the living theories lowers the error in a one-sided test that
+gives each week one vote. The budget for false lessons is 20% for the whole season, split evenly
+over all 78 possible exams, so each must reach p < 0.0026.
+
+At most one lesson is learned per week. A theory is dropped when forecasts made without it have
+been better for eight weeks (t > 2).
 
 ## Score
 
@@ -73,15 +77,34 @@ Four checks run in CI on made-up worlds where the truth is known:
 - Two identical Twins agree to the last digit.
 - The Mind and Twin are identical until the first lesson passes.
 
-An early version of the exam treated days as independent and raised false alarms 10.8% of the
-time at a promised 5%. That was found by a test, and fixed, before the rules were sealed.
+Two flaws were found this way and fixed before the rules were sealed. The first exam treated days
+as independent and raised false alarms 10.8% of the time at a promised 5%. The second studied the
+whole year at once, so it judged last winter with what it had learned this summer, and theories
+about heat and cold failed unfairly.
+
+## Two seasons
+
+| | Season 1 | Season 2 |
+|---|---|---|
+| Kind | Replay of June to December 2026 | Live from 28 December 2026, 26 weeks |
+| Theory writer | A search program | [Our own network](the-writer.md) |
+| Weather | No | Yes |
+| Hidden weeks | One in three | One in two |
+| Exam | Whole year at once | Walking forward |
+
+Season 1's rules and result are sealed in the record. The code that produced it is at commit
+`90ab11b`.
+
+## Live forecasts
+
+Each morning a job marks earlier forecasts, learns if it is Monday, and seals the day. An hour is
+sealed only if it has not started on that grid's own clock. Until the first lesson passes, Mind
+and Twin are the same forecaster, so days before 28 December are a rehearsal.
 
 ## Known limits
 
-- **Replay, not live.** The archive holds readings as later revised.
-- **One season, one country, one kind of data.**
+- **Readings get revised.** Live days are marked with the first complete reading and never
+  re-marked.
+- **One country, one kind of data.**
 - **The exam weeks are reused** within a season. Writers learn only pass or fail, and the
   error budget covers every sitting, but a new season should use new weeks.
-- **The 2026 window is spent.** It has been looked at once and cannot confirm anything again.
-  A season with a language model has to be judged on days that have not happened yet, which
-  also rules out the model remembering them.

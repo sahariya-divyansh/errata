@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { checkSeal, type Entry, type SealResult } from "@/lib/ledger";
+import { openLive } from "@/lib/live";
 import styles from "./SealCheck.module.css";
 
 type State = SealResult | "idle" | "checking" | "unreachable";
@@ -12,8 +13,10 @@ export function SealCheck() {
   const check = async () => {
     setState("checking");
     try {
+      // GitHub holds the newest record. The copy inside this site can be a day behind.
+      const { base } = await openLive().catch(() => ({ base: "/record/" }));
       const fetchFile = async (name: string) => {
-        const response = await fetch(`/record/${name}`, { cache: "no-store" });
+        const response = await fetch(`${base}${name}`, { cache: "no-store" });
         if (!response.ok) throw new Error(name);
         return response.arrayBuffer();
       };
