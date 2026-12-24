@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import timedelta
 from typing import Any
 
@@ -153,6 +154,16 @@ def dots(replay: Replay) -> bytes:
     usable = np.isfinite(stacked)
     whole = np.clip(np.rint(np.where(usable, stacked, 0.0)), -32767, 32767)
     return np.where(usable, whole, -32768).astype("<i2").tobytes()
+
+
+def describe_dots(file: str, points: bytes) -> dict[str, Any]:
+    """What a reader needs to unpack the dots and to check them."""
+    return {
+        "file": file,
+        "sha256": hashlib.sha256(points).hexdigest(),
+        "unit": DOT_UNIT,
+        "fields": DOT_FIELDS,
+    }
 
 
 def _dot_name(field: str) -> Name:

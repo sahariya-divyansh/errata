@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import time
@@ -25,7 +24,7 @@ from errata.atoms import Atoms
 from errata.ledger import Ledger, LedgerError, canonical_json
 from errata.live import Season, today_in_america
 from errata.panel import Panel
-from errata.protocol import PROTOCOLS
+from errata.protocol import DEVELOPMENT, LIVE
 from errata.replay import Replay, WriterChoice, make_writer, replay
 from errata.verdict import judge
 from errata.weather import Weather
@@ -78,7 +77,7 @@ def train(
     from errata.training import PracticeGround
     from errata.training import train as school
 
-    world, p = Panel.load(panel), PROTOCOLS["development"]
+    world, p = Panel.load(panel), DEVELOPMENT
     atoms = Atoms(world, p.reference_days, p.first_hour, Weather.load(CACHE / "weather.npz"))
     last = min((until.date() - world.first_day).days, world.days)
     begun = time.monotonic()
@@ -108,7 +107,7 @@ def compare(
     from errata.training import PracticeGround
     from errata.training import compare as contest
 
-    world, p = Panel.load(panel), PROTOCOLS["development"]
+    world, p = Panel.load(panel), DEVELOPMENT
     atoms = Atoms(world, p.reference_days, p.first_hour, Weather.load(CACHE / "weather.npz"))
     first = world.index_of(start.date())
     ground = PracticeGround(atoms, p, min(first + days, world.days))
@@ -134,55 +133,44 @@ def practice(
         str, typer.Option(help="Who writes theories: search, network, or model (Claude).")
     ] = "search",
     budget: Annotated[float, typer.Option(help="Most to spend on the model writer, USD.")] = 0.0,
+    out: Annotated[
+        Path | None, typer.Option(help="Folder for the result, for the website.")
+    ] = None,
 ) -> None:
     """Run the development window. Use this to try ideas; it is never evidence."""
     forecast = Weather.load(CACHE / "weather.npz") if use_weather else None
     result = replay(
         Panel.load(panel),
-        PROTOCOLS["development"],
+        DEVELOPMENT,
         weather=forecast,
         choice=_choice(writer),
         budget=budget,
     )
     _show(result)
-
-
-@app.command()
-def confirm(
-    title: Annotated[str, typer.Option(help="Name of this season.")],
-    panel: PanelPath = CACHE / "panel.npz",
-    record: RecordPath = RECORD,
-) -> None:
-    """Run the real test and seal the result. Can only be done once per season."""
-    ledger = Ledger(record)
-    protocol = PROTOCOLS["confirmation"]
-    if not any(e.kind == "protocol" and protocol.digest() in e.file for e in ledger.entries()):
-        raise typer.BadParameter("seal these rules first with `errata lock`")
-    result = replay(Panel.load(panel), protocol)
-    slug = title.lower().replace(" ", "-")
-    summary = export.season(result, title=title, writer="search")
-    points = export.dots(result)
-    summary["dots"] = {
-        "file": f"{slug}.dots.bin",
-        "sha256": hashlib.sha256(points).hexdigest(),
-        "unit": export.DOT_UNIT,
-        "fields": export.DOT_FIELDS,
-    }
-    entry = ledger.seal("replay", f"{title}: result", f"{slug}.json", canonical_json(summary))
-    (record / f"{slug}.dots.bin").write_bytes(points)
-    _show(result)
-    console.print(f"Sealed as entry {entry.seq}: {entry.hash[:16]}")
+    if out:
+        points = export.dots(result)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "practice.dots.bin").write_bytes(points)
+        summary = export.season(result, title="Practice season", writer=writer)
+        summary["dots"] = export.describe_dots("practice.dots.bin", points)
+        (out / "practice.json").write_bytes(canonical_json(summary))
 
 
 @app.command()
 def lock(record: RecordPath = RECORD) -> None:
-    """Seal the rules of the test before running it."""
-    protocol = PROTOCOLS["confirmation"]
-    content = canonical_json(protocol.model_dump(mode="json"))
-    entry = Ledger(record).seal(
-        "protocol", "Rules of the test", f"protocol-{protocol.digest()}.json", content
+    """Seal the rules of the live season. They cannot change once it has started."""
+    season = Season.open(Ledger(record), LIVE)
+    if today_in_america(datetime.now(UTC)) >= LIVE.learning_starts:
+        raise typer.BadParameter("the season has started, so its rules are final")
+    entry = season.ledger.seal(
+        "protocol",
+        "Rules of Season 2",
+        f"protocol-{LIVE.digest()}.json",
+        canonical_json(LIVE.model_dump(mode="json")),
     )
-    console.print(f"Rules {protocol.digest()} sealed at {entry.sealed_at}")
+    season.state.protocol = LIVE
+    season.save()
+    console.print(f"Rules {LIVE.digest()} sealed at {entry.sealed_at}")
 
 
 @app.command()
@@ -200,7 +188,7 @@ def live(record: RecordPath = RECORD, history: Path = HISTORY) -> None:
     """One morning of the live season: mark the past, learn on Mondays, seal today."""
     now = datetime.now(UTC)
     today = today_in_america(now)
-    season = Season.open(Ledger(record), PROTOCOLS["live"])
+    season = Season.open(Ledger(record), LIVE)
     panel = feed.extend(Panel.load(history / "panel.npz"), today)
     weather = sky.extend(
         Weather.load(history / "weather.npz"), panel.streams, today, CACHE / "recent"
@@ -234,7 +222,7 @@ def verify(record: RecordPath = RECORD) -> None:
 @app.command()
 def rules() -> None:
     """Print the rules of the real test."""
-    console.print_json(json.dumps(PROTOCOLS["confirmation"].model_dump(mode="json")))
+    console.print_json(json.dumps(LIVE.model_dump(mode="json")))
 
 
 def _choice(name: str) -> WriterChoice:

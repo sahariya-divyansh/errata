@@ -162,7 +162,9 @@ class Contestant:
             self.writer.propose(briefing, self.protocol.proposals_per_round), start
         )
         if self.name == "mind":
-            candidates.sort(key=lambda m: -room.practice(pool, m.values))
+            gains = room.practice(pool, [m.values for m in candidates])
+            order = sorted(range(len(candidates)), key=lambda i: -gains[i])
+            candidates = [candidates[i] for i in order]
         candidates = candidates[: self.protocol.exams_per_round]
         results = room.sit(pool, [m.values for m in candidates])
         passed = []

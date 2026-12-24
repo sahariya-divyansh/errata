@@ -26,17 +26,17 @@ from errata.panel import BoolArray, Floats, IntArray
 from errata.protocol import Protocol
 from errata.theory import FOUNDERS
 from errata.writers.grammar import (
-    ARITY,
     FACTS,
     MAX_TOKENS,
     OPERATIONS,
     START,
     TOKENS,
     Program,
-    allowed,
+    Slates,
     pad,
     random_programs,
     spell,
+    split,
 )
 from errata.writers.neural import (
     BLOCKS,
@@ -53,7 +53,7 @@ SEEN = len(FACTS) * BLOCKS
 """The part of the context that shows mistakes. The rest lists the living theories."""
 
 AHEAD_DAYS = 56
-PER_EXERCISE = 56
+PER_EXERCISE = 48
 _FOUNDING = [p for f in FOUNDERS for p in f.terms]
 
 
@@ -111,11 +111,9 @@ class PracticeGround:
         self.founding = [_column(FACTS_INDEX, t) for t in _FOUNDING if t in FACTS_INDEX]
 
     def values(self, program: Program, grids: IntArray, days: IntArray) -> Floats:
-        """Run one program on some grids and days."""
-        result, rest = self._run(list(program), grids, days)
-        if rest:
-            raise ValueError("the program has tokens left over")
-        return result
+        """Run a theory on some grids and days. One column per term."""
+        columns = [self._run(list(term), grids, days)[0] for term in split(program)]
+        return np.stack(columns, axis=-1)
 
     def _run(self, tokens: list[int], grids: IntArray, days: IntArray) -> tuple[Floats, list[int]]:
         name, rest = TOKENS[tokens[0]], tokens[1:]
@@ -153,7 +151,8 @@ class PracticeGround:
         pool = [*kept, *extra] or [(len(OPERATIONS),)]
 
         days = np.concatenate([study, hidden, later])
-        X = np.stack([self.values(m, grids, days) for m in pool], axis=-1).astype(np.float64)
+        X = np.concatenate([self.values(m, grids, days) for m in pool], axis=-1)
+        X = X.astype(np.float64)
         y = self.y[grids][:, days]
         learn = np.zeros(len(days), dtype=bool)
         learn[: len(study)] = True
@@ -165,7 +164,7 @@ class PracticeGround:
         whole[:, study] = left[:, learn]
         context = np.zeros(CONTEXT)
         context[:SEEN] = signature(self.facts[:, grids], whole, study)
-        context[SEEN:] = mentions(spell(m) for m in pool)
+        context[SEEN:] = mentions(term for m in pool for term in spell(m))
         return Situation(context, grids, days, left, len(study), len(hidden), ages)
 
     def exercise(
@@ -177,7 +176,7 @@ class PracticeGround:
         if rng.random() < 0.12:  # Sometimes practise blind, so that the blind writer is fair.
             context = blindfold(context)
         answers = self._answers(rng, network, context)
-        return context, answers, self.mark(now, answers)[0]
+        return context, answers, self.mark(now, answers)
 
     def _answers(
         self, rng: np.random.Generator, network: Network | None, context: Floats
@@ -188,32 +187,47 @@ class PracticeGround:
         wild = random_programs(PER_EXERCISE - len(own), self.usable, rng)
         return list(dict.fromkeys([*own, *wild]))
 
-    def mark(self, now: Situation, answers: list[Program]) -> tuple[Floats, Floats]:
-        """Fit each answer to the leftovers it was shown, then score it on days it was not.
+    def mark(self, now: Situation, answers: list[Program], *, ahead: bool = True) -> Floats:
+        """Fit each answer to the leftovers it was shown, then score it on the weeks after.
 
-        Returns the gain on unseen days, and the flattering gain on the days it studied.
+        With ``ahead=False`` it is scored on the days it studied instead, which flatters it.
+        Weeks that were hidden but lie in the past are left out: a pattern can be seasonal, and
+        what counts is whether studying the past predicts the future.
         """
-        weight = self.weight[now.grids][:, None, None]
-        seen = now.study
-        known = np.isfinite(now.left)
-        r = np.where(known, now.left, 0.0)
-        w = known * np.exp2(-now.ages / self.protocol.half_life_days)[None, :, None]
-        parts = (slice(seen, seen + now.hidden), slice(seen + now.hidden, None), slice(0, seen))
-        before = [(np.abs(r[:, part]) * weight).sum() for part in parts]
-        total = w[:, :seen].sum(axis=(1, 2)) + 1e-9
-        gains = np.zeros((len(answers), 3))
+        grids = len(now.grids)
+        studied = now.days[: now.study]
+        tested = now.days[now.study + now.hidden :] if ahead else studied
+        goal = now.left[:, : now.study].reshape(grids, -1).astype(np.float32)
+        known = np.isfinite(goal)
+        goal = np.where(known, goal, 0)
+        age = np.exp2(-now.ages[: now.study] / self.protocol.half_life_days)
+        w = known * np.repeat(age, now.left.shape[2]).astype(np.float32)
+        total = w.sum(axis=1, keepdims=True) + 1e-9
+        truth = (
+            now.left[:, now.study + now.hidden :] if ahead else now.left[:, : now.study]
+        ).reshape(grids, -1)
+        scored = np.isfinite(truth)
+        truth = np.where(scored, truth, 0).astype(np.float32)
+        weight = (scored * self.weight[now.grids][:, None]).astype(np.float32)
+        before = float((np.abs(truth) * weight).sum())
+
+        gains = np.zeros(len(answers))
         for i, program in enumerate(answers):
-            x = self.values(program, now.grids, now.days)
-            mean = (x[:, :seen] * w[:, :seen]).sum(axis=(1, 2)) / total
-            x = (x - mean[:, None, None]) * known
-            spread = np.sqrt((x[:, :seen] ** 2 * w[:, :seen]).sum(axis=(1, 2)) / total)
-            x = np.clip(x / np.maximum(spread, 1e-6)[:, None, None], -8, 8)
-            slope = (x[:, :seen] * r[:, :seen] * w[:, :seen]).sum(axis=(1, 2)) / (
-                total + self.protocol.ridge
-            )
-            after = np.abs(r - slope[:, None, None] * x) * weight
-            gains[i] = [1 - after[:, part].sum() / b for part, b in zip(parts, before, strict=True)]
-        return 100 * gains[:, :2].mean(axis=1), 100 * gains[:, 2]
+            x = self.values(program, now.grids, studied)
+            terms = x.shape[-1]
+            x = x.reshape(grids, -1, terms)
+            mean = (w[:, None] @ x)[:, 0] / total
+            x = x - mean[:, None]
+            spread = np.maximum(np.sqrt((w[:, None] @ x**2)[:, 0] / total), 1e-6)
+            x = np.clip(x / spread[:, None], -8, 8)
+            heavy = (x * w[..., None]).transpose(0, 2, 1)
+            gram = heavy @ x + self.protocol.ridge * np.eye(terms, dtype=np.float32)
+            slope = np.linalg.solve(gram, heavy @ goal[..., None])
+            new = self.values(program, now.grids, tested).reshape(grids, -1, terms)
+            new = np.clip((new - mean[:, None]) / spread[:, None], -8, 8)
+            after = float((np.abs(truth - (new @ slope)[..., 0]) * weight).sum())
+            gains[i] = 100 * (1 - after / before)
+        return gains
 
 
 FACTS_INDEX = {fact: len(OPERATIONS) + i for i, fact in enumerate(FACTS)}
@@ -382,12 +396,12 @@ def _learn(
 
 
 def _token_masks(programs: IntArray, usable: BoolArray) -> BoolArray:
-    owed = np.ones(len(programs))
+    """What was on offer at every step, so that the network is only taught real choices."""
     masks = np.zeros((*programs.shape, len(TOKENS)), dtype=bool)
+    slates = Slates(len(programs))
     for step in range(programs.shape[1]):
-        masks[:, step] = allowed(owed, step, usable)
-        token = programs[:, step]
-        owed = np.where(token >= 0, owed - 1 + ARITY[np.maximum(token, 0)], owed)
+        masks[:, step] = slates.choices(usable)
+        slates.put(programs[:, step])
     return masks
 
 
@@ -445,7 +459,7 @@ def _compare_one(job: tuple[int, int]) -> dict[str, float]:
 
     def best(programs: list[Program], order: Floats) -> float:
         chosen = [programs[i] for i in np.argsort(-order)[:few]]
-        return float(_ground.mark(now, chosen)[0].mean()) if _ground else 0.0
+        return float(_ground.mark(now, chosen).mean()) if _ground else 0.0
 
     wild = list(dict.fromkeys(random_programs(many, usable, rng)))
     own = list(dict.fromkeys(_network.write(now.context, many, usable, rng, 1.0)))
@@ -454,9 +468,9 @@ def _compare_one(job: tuple[int, int]) -> dict[str, float]:
     liked = [own[i] for i in np.argsort(-hunch)[: 4 * few]]
     return {
         "chance": best(wild, rng.random(len(wild))),
-        "search": best(wild, _ground.mark(now, wild)[1]),
+        "search": best(wild, _ground.mark(now, wild, ahead=False)),
         "network, blindfolded": best(blind, _network.judge(dark, blind)),
-        "network": best(liked, _ground.mark(now, liked)[1]),
+        "network": best(liked, _ground.mark(now, liked, ahead=False)),
     }
 
 

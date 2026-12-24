@@ -19,7 +19,7 @@ SMALL = Protocol(
     reference_days=200,
     train_days=300,
     half_life_days=120,
-    proposals_per_round=4,
+    proposals_per_round=6,
     exams_per_round=2,
     bootstrap_samples=500,
 )

@@ -46,12 +46,12 @@ WEIGHTS = Path(__file__).with_name("weights.npz")
 def facts_in(atoms: Atoms) -> BoolArray:
     """Which tokens can be used in this world."""
     weather = "heat" in atoms.names
-    return np.array([t in OPERATIONS or t not in WEATHER_FACTS or weather for t in TOKENS])
+    return np.array([t not in WEATHER_FACTS or weather for t in TOKENS])
 
 
 def fact_values(atoms: Atoms) -> Floats:
     """Every fact as ``facts x streams x days x hours``. Unavailable ones stay zero."""
-    usable = facts_in(atoms)[len(OPERATIONS) :]
+    usable = facts_in(atoms)[len(OPERATIONS) : len(OPERATIONS) + len(FACTS)]
     shape = atoms.error[:, :, atoms.window].shape
     values = np.zeros((len(FACTS), *shape), dtype=np.float32)
     for row, (fact, known) in enumerate(zip(FACTS, usable, strict=True)):
@@ -197,14 +197,17 @@ class NeuralWriter:
         ]
         programs = list(dict.fromkeys(drafts))
         hunch = self.network.judge(context, programs)
-        used = {canonical(t) for a in (*briefing.alive, *briefing.dead) for t in a.terms}
+        spent = {canonical(t) for a in (*briefing.alive, *briefing.dead) for t in a.terms}
+        seen: set[frozenset[str]] = set()
         theories: list[Theory] = []
         for index in np.argsort(-hunch):
-            term = canonical(spell(programs[index]))
-            if term in used or not self._says_something(term):
+            terms = tuple(dict.fromkeys(canonical(t) for t in spell(programs[index])))
+            if spent.issuperset(terms) or frozenset(terms) in seen:
                 continue
-            used.add(term)
-            theories.append(_theory(programs[index], term, float(hunch[index])))
+            if not all(self._says_something(t) for t in terms):
+                continue
+            seen.add(frozenset(terms))
+            theories.append(_theory(programs[index], terms, float(hunch[index])))
             if len(theories) == count:
                 break
         return theories
@@ -217,12 +220,12 @@ class NeuralWriter:
             return False
 
 
-def _theory(program: Program, term: str, hunch: float) -> Theory:
+def _theory(program: Program, terms: tuple[str, ...], hunch: float) -> Theory:
     words = describe(program)
     return Theory(
         title=(words[0].upper() + words[1:])[:80],
-        story=f"Today's miss moves with {words}. My network expected it to help by {hunch:.1f}%.",
-        terms=(term,),
+        story=f"Today's miss depends on {words}. My network expected a gain of {hunch:.1f}%."[:400],
+        terms=terms,
         author="network",
         mind_changer="Forecasts made without this theory do better over eight weeks.",
     )

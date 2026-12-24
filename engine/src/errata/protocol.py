@@ -37,12 +37,12 @@ class Protocol(BaseModel):
     calibration_days: int = 56
 
     # Learning. Only the Mind and the Blind writer use these.
-    proposals_per_round: int = 8
-    exams_per_round: int = 2
-    alpha_total: float = 0.10
+    proposals_per_round: int = 24
+    exams_per_round: int = 3
+    alpha_total: float = 0.20
     """False-lesson budget for the whole run, split evenly over every exam that could be sat."""
 
-    hidden_week_every: int = 3
+    hidden_week_every: int = 2
     """One week in this many is hidden from the writer and used only as the exam."""
 
     retire_after_days: int = 56
@@ -76,15 +76,9 @@ class Protocol(BaseModel):
 DEVELOPMENT = Protocol(name="development-2025", learning_starts=date(2025, 6, 9))
 """Used to choose settings. Its results are never reported as evidence."""
 
-CONFIRMATION = Protocol(name="confirmation-2026", learning_starts=date(2026, 6, 15))
-"""The real test. Run once, after the rules above were committed."""
+LIVE = Protocol(name="live-2027", learning_starts=date(2026, 12, 28))
+"""Season 2. Every forecast is sealed before the hour it describes.
 
-LIVE = Protocol(
-    name="live-2027",
-    learning_starts=date(2026, 12, 28),
-    proposals_per_round=24,
-    exams_per_round=3,
-)
-"""Season 2. Every forecast is sealed before the hour it describes."""
-
-PROTOCOLS = {"development": DEVELOPMENT, "confirmation": CONFIRMATION, "live": LIVE}
+Season 1 was a replay under older rules. Its rules and result are in the record, and the code
+that produced it is at commit 90ab11b.
+"""
