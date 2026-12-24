@@ -18,6 +18,8 @@ are [sealed and published](record/live/forecasts) before the hours they describe
 next day. The season starts on 28 December 2026 and runs for 26 weeks. To pass, the Mind must
 lead its Twin by 5%.
 
+![Forecasts sealed on 24 December 2026](docs/images/live.jpg)
+
 It has two things Season 1 lacked: the morning's weather forecast, and
 [our own neural network](docs/the-writer.md). The network has about 200,000 numbers and was
 trained from nothing on an ordinary CPU, at no cost. On six months it had never seen, its best
@@ -51,7 +53,7 @@ theories, without weather.
 Every dot is one real forecast. Seen from the side, the brain is a map: west is the forehead,
 north is the crown. Orange dots are the worst misses.
 
-![Inside the Mind](docs/images/mind.jpg)
+![Inside the Mind after a practice season](docs/images/mind.jpg)
 ![The Mind beside its Twin](docs/images/twins.jpg)
 
 ## How it works

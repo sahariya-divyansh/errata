@@ -1,0 +1,56 @@
+{
+ "studied_until": "2026-12-19",
+ "numbers": 203551,
+ "minutes": 44.3,
+ "rounds": [
+  {
+   "round": 0,
+   "theories": 115238,
+   "helped": 0.420304066366997,
+   "average_gain": -0.05777698679106473,
+   "seconds": 232
+  },
+  {
+   "round": 1,
+   "theories": 117270,
+   "helped": 0.472175321906711,
+   "average_gain": 0.07984473952287913,
+   "seconds": 269
+  },
+  {
+   "round": 2,
+   "theories": 117483,
+   "helped": 0.5127380131593507,
+   "average_gain": 0.18625948821726704,
+   "seconds": 378
+  },
+  {
+   "round": 3,
+   "theories": 117605,
+   "helped": 0.527758173547043,
+   "average_gain": 0.22488493695554368,
+   "seconds": 464
+  },
+  {
+   "round": 4,
+   "theories": 117697,
+   "helped": 0.5461226709261918,
+   "average_gain": 0.2769405336341658,
+   "seconds": 444
+  },
+  {
+   "round": 5,
+   "theories": 118057,
+   "helped": 0.5662942476939106,
+   "average_gain": 0.3536599862943548,
+   "seconds": 445
+  },
+  {
+   "round": 6,
+   "theories": 118247,
+   "helped": 0.5804375586695646,
+   "average_gain": 0.3966287466396911,
+   "seconds": 427
+  }
+ ]
+}
