@@ -233,7 +233,8 @@ def fresh_weights(seed: int) -> dict[str, Floats]:
     tokens = len(TOKENS)
 
     def matrix(rows: int, columns: int) -> Floats:
-        return (rng.standard_normal((rows, columns)) / np.sqrt(rows)).astype(np.float32)
+        values: Floats = (rng.standard_normal((rows, columns)) / np.sqrt(rows)).astype(np.float32)
+        return values
 
     weights = {
         "embed": matrix(tokens + 1, EMBED) * np.sqrt(tokens + 1).astype(np.float32) * 0.3,

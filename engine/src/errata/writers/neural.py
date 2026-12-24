@@ -56,7 +56,7 @@ def fact_values(atoms: Atoms) -> Floats:
     values = np.zeros((len(FACTS), *shape), dtype=np.float32)
     for row, (fact, known) in enumerate(zip(FACTS, usable, strict=True)):
         if known:
-            values[row] = evaluate(fact, atoms)
+            values[row] = evaluate(fact, atoms).astype(np.float32)
     return values
 
 
@@ -74,7 +74,9 @@ def signature(facts: Floats, leftover: Floats, days: IntArray) -> Floats:
         x = facts[:, :, part]
         links = []
         for block in np.array_split(np.arange(y.shape[2]), BLOCKS):
-            u, v, w = x[..., block], y[..., block], usable[..., block]
+            u: Floats = x[..., block]
+            v: Floats = y[..., block]
+            w: Floats = usable[..., block]
             n = np.maximum(w.sum(axis=(1, 2)), 1)
             u = (u - ((u * w).sum(axis=(2, 3)) / n)[..., None, None]) * w
             v = (v - (v.sum(axis=(1, 2)) / n)[:, None, None]) * w

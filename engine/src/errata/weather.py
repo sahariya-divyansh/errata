@@ -199,27 +199,24 @@ def to_grid(
                 )
     for name in ("temperature", "dew_point"):
         values[name] = (values[name] - 32) * 5 / 9
+    values["sunshine"] *= 10  # Published in tens of watts per square metre.
     return Weather(first, values)
 
 
 def _station_days(table: pd.DataFrame, clock: str, first: date, days: int) -> FloatArray:
     """``days x 24 x fields`` for one station, using the newest run allowed for each day."""
     out = np.full((days, HOURS, len(COLUMNS)), np.nan)
-    runs = dict(iter(table.groupby("runtime", sort=False)))
+    runs = dict(iter(table.groupby("runtime", sort=True)))
+    times = np.array(list(runs), dtype="datetime64[s]")
     zone = ZoneInfo(clock)
     for index in range(days):
         day = first + timedelta(days=index)
-        newest = datetime(day.year, day.month, day.day, ISSUED_BY_HOUR)
-        run = next(
-            (
-                runs[r]
-                for back in (0, 6, 12)
-                if (r := pd.Timestamp(newest - timedelta(hours=back))) in runs
-            ),
-            None,
-        )
-        if run is None:
+        cutoff = datetime(day.year, day.month, day.day, ISSUED_BY_HOUR)
+        # Run times have moved before (07:00 became 06:00 in May 2026), so ask for the newest.
+        newest = int(np.searchsorted(times, np.datetime64(cutoff, "s"), side="right")) - 1
+        if newest < 0 or np.datetime64(cutoff, "s") - times[newest] > np.timedelta64(14, "h"):
             continue
+        run = runs[pd.Timestamp(times[newest])]
         issued = run["ftime"].to_numpy(dtype="datetime64[s]").astype(np.int64)
         midnight = datetime(day.year, day.month, day.day, tzinfo=zone).astimezone(UTC)
         # The middle of each clock hour.

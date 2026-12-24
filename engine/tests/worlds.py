@@ -8,6 +8,7 @@ import numpy as np
 
 from errata.panel import Panel
 from errata.protocol import Protocol
+from errata.weather import Weather
 
 FIRST = date(2024, 1, 1)  # a Monday
 
@@ -41,4 +42,21 @@ def world(*, pattern: float = 0.0, grids: int = 5, seed: int = 0) -> Panel:
     noise = 60 * rng.standard_normal((grids, days, 24)) + 50 * rng.standard_normal((grids, days, 1))
     return Panel(
         tuple(f"G{i}" for i in range(grids)), FIRST, forecast + pattern * jump + noise, forecast
+    )
+
+
+def sky(panel: Panel, seed: int = 5) -> Weather:
+    """Temperatures that swing with the season and wander from day to day."""
+    rng = np.random.default_rng(seed)
+    grids, days, hours = panel.demand.shape
+    season = 18 - 12 * np.cos(2 * np.pi * np.arange(days) / 365)
+    temperature = season[None, :, None] + 5 * rng.standard_normal((grids, days, 1))
+    temperature = np.broadcast_to(temperature, (grids, days, hours)).copy()
+    return Weather(
+        panel.first_day,
+        {
+            "temperature": temperature,
+            "dew_point": temperature - 6,
+            "sunshine": np.full_like(temperature, 200.0),
+        },
     )

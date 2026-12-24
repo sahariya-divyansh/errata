@@ -23,7 +23,7 @@ from errata.atoms import Atoms
 from errata.ledger import Ledger, LedgerError, canonical_json
 from errata.panel import Panel
 from errata.protocol import PROTOCOLS
-from errata.replay import Replay, replay
+from errata.replay import Replay, WriterChoice, replay
 from errata.verdict import judge
 from errata.weather import Weather
 from errata.writers.neural import WEIGHTS
@@ -88,9 +88,10 @@ def practice(
     use_weather: Annotated[
         bool, typer.Option("--weather", help="Let theories see weather.")
     ] = False,
-    model_budget: Annotated[
-        float | None, typer.Option(help="Let Claude write theories, spending at most this in USD.")
-    ] = None,
+    writer: Annotated[
+        str, typer.Option(help="Who writes theories: search, network, or model (Claude).")
+    ] = "search",
+    budget: Annotated[float, typer.Option(help="Most to spend on the model writer, USD.")] = 0.0,
 ) -> None:
     """Run the development window. Use this to try ideas; it is never evidence."""
     forecast = Weather.load(CACHE / "weather.npz") if use_weather else None
@@ -156,6 +157,13 @@ def verify(record: RecordPath = RECORD) -> None:
 def rules() -> None:
     """Print the rules of the real test."""
     console.print_json(json.dumps(PROTOCOLS["confirmation"].model_dump(mode="json")))
+
+
+def _choice(name: str) -> WriterChoice:
+    match name:
+        case "search" | "network" | "model":
+            return name
+    raise typer.BadParameter("choose search, network or model")
 
 
 def _show(result: Replay) -> None:

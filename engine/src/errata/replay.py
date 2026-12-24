@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 
@@ -54,26 +55,38 @@ class Replay:
         )
 
 
+WriterChoice = Literal["search", "network", "model"]
+
+
+def make_writer(
+    choice: WriterChoice, atoms: Atoms, protocol: Protocol, budget: float = 0.0
+) -> Writer:
+    """``search`` combines building blocks, ``network`` is our own, ``model`` is Claude."""
+    if choice == "network":
+        from errata.writers.neural import NeuralWriter
+
+        return NeuralWriter(atoms, protocol.seed)
+    if choice == "model":
+        from errata.writers.model import Budget, ModelWriter  # Needs the `llm` extra.
+
+        return ModelWriter(Budget(budget))
+    return SearchWriter(atoms, protocol.seed)
+
+
 def run_contestant(
     name: Name,
     panel: Panel,
     protocol: Protocol,
     writer: Writer | None = None,
     weather: Weather | None = None,
-    model_budget: float | None = None,
+    choice: WriterChoice = "search",
+    budget: float = 0.0,
 ) -> tuple[Run, FloatArray]:
-    """Run one contestant from burn-in to the end. Also returns its burn-in losses.
-
-    With ``model_budget``, a language model writes the theories and may spend that many dollars.
-    """
+    """Run one contestant from burn-in to the end. Also returns its burn-in losses."""
     atoms = Atoms(panel, protocol.reference_days, protocol.first_hour, weather)
     learns = name in ("mind", "blind")
     if learns and writer is None:
-        writer = SearchWriter(atoms, protocol.seed)
-        if model_budget is not None:
-            from errata.writers.model import Budget, ModelWriter  # Needs the `llm` extra.
-
-            writer = ModelWriter(Budget(model_budget))
+        writer = make_writer(choice, atoms, protocol, budget)
     contestant = Contestant(name, atoms, protocol, writer if learns else None)
 
     start = panel.index_of(protocol.learning_starts)
@@ -118,16 +131,18 @@ def replay(
     protocol: Protocol,
     names: tuple[Name, ...] = NAMES,
     weather: Weather | None = None,
-    model_budget: float | None = None,
+    choice: WriterChoice = "search",
+    budget: float = 0.0,
 ) -> Replay:
     """Run every contestant over the same history, in parallel.
 
-    A ``model_budget`` is shared equally by the two contestants that write theories.
+    A ``budget`` in dollars only matters for the ``model`` writer. The two contestants that
+    write theories share it equally.
     """
-    share = None if model_budget is None else model_budget / 2
     with ProcessPoolExecutor(max_workers=4) as pool:
         jobs = {
-            n: pool.submit(run_contestant, n, panel, protocol, None, weather, share) for n in names
+            n: pool.submit(run_contestant, n, panel, protocol, None, weather, choice, budget / 2)
+            for n in names
         }
         done = {n: job.result() for n, job in jobs.items()}
     unit = np.nanmean(done["official"][1], axis=1)
