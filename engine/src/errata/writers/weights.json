@@ -1,0 +1,43 @@
+{
+ "studied_until": "2025-06-08",
+ "numbers": 203342,
+ "minutes": 15.2,
+ "rounds": [
+  {
+   "round": 0,
+   "theories": 71214,
+   "helped": 0.41,
+   "average_gain": -0.006
+  },
+  {
+   "round": 1,
+   "theories": 63187,
+   "helped": 0.5,
+   "average_gain": 0.059
+  },
+  {
+   "round": 2,
+   "theories": 63566,
+   "helped": 0.52,
+   "average_gain": 0.072
+  },
+  {
+   "round": 3,
+   "theories": 63788,
+   "helped": 0.55,
+   "average_gain": 0.105
+  },
+  {
+   "round": 4,
+   "theories": 64974,
+   "helped": 0.56,
+   "average_gain": 0.107
+  },
+  {
+   "round": 5,
+   "theories": 66371,
+   "helped": 0.59,
+   "average_gain": 0.141
+  }
+ ]
+}

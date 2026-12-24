@@ -1,0 +1,22 @@
+{
+ "schooling_ended": "2025-06-09",
+ "examined_until": "2025-12-07",
+ "writers": {
+  "chance": [
+   -0.0354,
+   0.0071
+  ],
+  "search": [
+   0.2655,
+   0.0245
+  ],
+  "network, blindfolded": [
+   0.3923,
+   0.0311
+  ],
+  "network": [
+   0.6045,
+   0.0456
+  ]
+ }
+}

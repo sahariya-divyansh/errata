@@ -49,6 +49,9 @@ from errata.writers.neural import (
 )
 
 HIDDEN, NOTE, EMBED = 160, 96, 48
+SEEN = len(FACTS) * BLOCKS
+"""The part of the context that shows mistakes. The rest lists the living theories."""
+
 AHEAD_DAYS = 56
 PER_EXERCISE = 56
 _FOUNDING = [p for f in FOUNDERS for p in f.terms]
@@ -62,6 +65,36 @@ class Exercises:
     owner: IntArray  # which exercise each program answered
     programs: IntArray  # programs x tokens
     gain: Floats
+
+
+@dataclass(frozen=True)
+class Report:
+    """How one round of practice went. Round 0 is random writing."""
+
+    round: int
+    theories: int
+    helped: float
+    average_gain: float
+
+
+@dataclass(frozen=True)
+class Situation:
+    """One moment in history, with what the living theories could not explain."""
+
+    context: Floats
+    grids: IntArray
+    days: IntArray  # study days first, then hidden ones, then the weeks that followed
+    left: Floats
+    study: int
+    hidden: int
+    ages: Floats
+
+
+def blindfold(context: Floats) -> Floats:
+    """The same context without any view of the mistakes."""
+    covered = context.copy()
+    covered[:SEEN] = 0
+    return covered
 
 
 class PracticeGround:
@@ -98,25 +131,26 @@ class PracticeGround:
         second, rest = self._run(rest, grids, days)
         return (first * second if name == "mul" else first - second), rest
 
-    def exercise(
+    def situation(
         self, rng: np.random.Generator, network: Network | None, start: int = 230
-    ) -> tuple[Floats, list[Program], Floats]:
-        """Set one exercise, let the writer answer it, and mark the answers."""
+    ) -> Situation:
+        """Stand at a random day with random grids and random living theories."""
         p = self.protocol
         today = int(rng.integers(start, self.until - AHEAD_DAYS + 1))
-        grids = np.sort(rng.choice(len(self.y), size=int(rng.integers(12, 37)), replace=False))
+        most = len(self.y)
+        some = int(rng.integers(max(most // 3, 1), most + 1))
+        grids = np.sort(rng.choice(most, size=some, replace=False))
         index = np.arange(self.until)
         past = (index >= today - p.train_days) & (index < today)
         exam = (index // 7 + int(rng.integers(p.hidden_week_every))) % p.hidden_week_every == 0
-        study = np.flatnonzero(past & ~exam)
+        study, hidden = np.flatnonzero(past & ~exam), np.flatnonzero(past & exam)
         later = np.flatnonzero((index >= today) & (index < today + AHEAD_DAYS))
-        hidden = np.flatnonzero(past & exam)
 
-        kept = [c for c in self.founding if rng.random() < 0.85]
+        kept = [(c,) for c in self.founding if rng.random() < 0.85]
         extra = random_programs(int(rng.integers(0, 7)), self.usable, rng)
         if network is not None and extra and rng.random() < 0.6:
             extra = network.write(np.zeros(CONTEXT), len(extra), self.usable, rng, 1.0)
-        pool = [(c,) for c in kept] + extra or [(len(OPERATIONS),)]
+        pool = [*kept, *extra] or [(len(OPERATIONS),)]
 
         days = np.concatenate([study, hidden, later])
         X = np.stack([self.values(m, grids, days) for m in pool], axis=-1).astype(np.float64)
@@ -130,14 +164,20 @@ class PracticeGround:
         whole = np.full((len(grids), self.until, y.shape[2]), np.nan, dtype=np.float32)
         whole[:, study] = left[:, learn]
         context = np.zeros(CONTEXT)
-        context[: len(FACTS) * BLOCKS] = signature(self.facts[:, grids], whole, study)
-        context[len(FACTS) * BLOCKS :] = mentions(spell(m) for m in pool)
-        if rng.random() < 0.12:  # Sometimes practise blind, so that the blind writer is fair.
-            context[: len(FACTS) * BLOCKS] = 0
+        context[:SEEN] = signature(self.facts[:, grids], whole, study)
+        context[SEEN:] = mentions(spell(m) for m in pool)
+        return Situation(context, grids, days, left, len(study), len(hidden), ages)
 
+    def exercise(
+        self, rng: np.random.Generator, network: Network | None, start: int = 230
+    ) -> tuple[Floats, list[Program], Floats]:
+        """Set one exercise, let the writer answer it, and mark the answers."""
+        now = self.situation(rng, network, start)
+        context = now.context
+        if rng.random() < 0.12:  # Sometimes practise blind, so that the blind writer is fair.
+            context = blindfold(context)
         answers = self._answers(rng, network, context)
-        gains = self._mark(answers, grids, days, left, learn, len(hidden), ages)
-        return context, answers, gains
+        return context, answers, self.mark(now, answers)[0]
 
     def _answers(
         self, rng: np.random.Generator, network: Network | None, context: Floats
@@ -148,38 +188,32 @@ class PracticeGround:
         wild = random_programs(PER_EXERCISE - len(own), self.usable, rng)
         return list(dict.fromkeys([*own, *wild]))
 
-    def _mark(
-        self,
-        answers: list[Program],
-        grids: IntArray,
-        days: IntArray,
-        left: Floats,
-        learn: BoolArray,
-        hidden: int,
-        ages: Floats,
-    ) -> Floats:
-        """Fit each answer to the leftovers it was shown, then score it on days it was not."""
-        weight = self.weight[grids][:, None, None]
-        seen = int(learn.sum())
-        r = np.where(np.isfinite(left), left, 0.0)
-        w = np.isfinite(left) * np.exp2(-ages / self.protocol.half_life_days)[None, :, None]
-        tests = (slice(seen, seen + hidden), slice(seen + hidden, None))
-        before = [(np.abs(r[:, t]) * weight).sum() for t in tests]
-        gains = np.zeros(len(answers))
+    def mark(self, now: Situation, answers: list[Program]) -> tuple[Floats, Floats]:
+        """Fit each answer to the leftovers it was shown, then score it on days it was not.
+
+        Returns the gain on unseen days, and the flattering gain on the days it studied.
+        """
+        weight = self.weight[now.grids][:, None, None]
+        seen = now.study
+        known = np.isfinite(now.left)
+        r = np.where(known, now.left, 0.0)
+        w = known * np.exp2(-now.ages / self.protocol.half_life_days)[None, :, None]
+        parts = (slice(seen, seen + now.hidden), slice(seen + now.hidden, None), slice(0, seen))
+        before = [(np.abs(r[:, part]) * weight).sum() for part in parts]
         total = w[:, :seen].sum(axis=(1, 2)) + 1e-9
+        gains = np.zeros((len(answers), 3))
         for i, program in enumerate(answers):
-            x = self.values(program, grids, days)
+            x = self.values(program, now.grids, now.days)
             mean = (x[:, :seen] * w[:, :seen]).sum(axis=(1, 2)) / total
-            x = (x - mean[:, None, None]) * np.isfinite(left)
+            x = (x - mean[:, None, None]) * known
             spread = np.sqrt((x[:, :seen] ** 2 * w[:, :seen]).sum(axis=(1, 2)) / total)
             x = np.clip(x / np.maximum(spread, 1e-6)[:, None, None], -8, 8)
             slope = (x[:, :seen] * r[:, :seen] * w[:, :seen]).sum(axis=(1, 2)) / (
                 total + self.protocol.ridge
             )
             after = np.abs(r - slope[:, None, None] * x) * weight
-            parts = [1 - after[:, t].sum() / b for t, b in zip(tests, before, strict=True)]
-            gains[i] = 100 * float(np.mean(parts))
-        return gains
+            gains[i] = [1 - after[:, part].sum() / b for part, b in zip(parts, before, strict=True)]
+        return 100 * gains[:, :2].mean(axis=1), 100 * gains[:, 2]
 
 
 FACTS_INDEX = {fact: len(OPERATIONS) + i for i, fact in enumerate(FACTS)}
@@ -377,15 +411,17 @@ def train(
     epochs: int = 6,
     seed: int = 0,
     log: Callable[[str], None] = print,
-) -> Network:
+) -> tuple[Network, list[Report]]:
     """The whole schooling, from random scribbles to a finished writer."""
     weights = fresh_weights(seed)
     network: Network | None = None
     memory: list[Exercises] = []
+    reports: list[Report] = []
     for number in range(rounds):
         begun = time.time()
         batch = practise(ground, network, exercises, seed * 1000 + number)
         helped = float((batch.gain > 0).mean())
+        reports.append(Report(number, len(batch.gain), helped, float(batch.gain.mean())))
         log(
             f"round {number}: {len(batch.gain):,} theories in {time.time() - begun:.0f}s, "
             f"{helped:.0%} helped, average {batch.gain.mean():+.3f}%"
@@ -395,4 +431,49 @@ def train(
         network = Network(weights)
     if network is None:
         raise ValueError("training needs at least one round")
-    return network
+    return network, reports
+
+
+def _compare_one(job: tuple[int, int]) -> dict[str, float]:
+    seed, start = job
+    if _ground is None or _network is None:
+        raise RuntimeError("workers must be forked after the network is ready")
+    rng = np.random.default_rng(seed)
+    now = _ground.situation(rng, _network, start)
+    dark = blindfold(now.context)
+    usable, many, few = _ground.usable, 400, 8
+
+    def best(programs: list[Program], order: Floats) -> float:
+        chosen = [programs[i] for i in np.argsort(-order)[:few]]
+        return float(_ground.mark(now, chosen)[0].mean()) if _ground else 0.0
+
+    wild = list(dict.fromkeys(random_programs(many, usable, rng)))
+    own = list(dict.fromkeys(_network.write(now.context, many, usable, rng, 1.0)))
+    blind = list(dict.fromkeys(_network.write(dark, many, usable, rng, 1.0)))
+    hunch = _network.judge(now.context, own)
+    liked = [own[i] for i in np.argsort(-hunch)[: 4 * few]]
+    return {
+        "chance": best(wild, rng.random(len(wild))),
+        "search": best(wild, _ground.mark(now, wild)[1]),
+        "network, blindfolded": best(blind, _network.judge(dark, blind)),
+        "network": best(liked, _ground.mark(now, liked)[1]),
+    }
+
+
+def compare(
+    ground: PracticeGround, network: Network, *, start: int, count: int = 200, workers: int = 4
+) -> dict[str, tuple[float, float]]:
+    """How much the eight best ideas of each kind of writer help on days nobody has seen.
+
+    ``start`` should be the day schooling ended, so that every situation is new to the network.
+    Returns the mean gain in percent and its standard error.
+    """
+    global _ground, _network
+    _ground, _network = ground, network
+    with mp.get_context("fork").Pool(workers) as pool:
+        rows = pool.map(_compare_one, [(i, start) for i in range(count)])
+    result = {}
+    for name in rows[0]:
+        gains = np.array([row[name] for row in rows])
+        result[name] = (float(gains.mean()), float(gains.std(ddof=1) / np.sqrt(count)))
+    return result

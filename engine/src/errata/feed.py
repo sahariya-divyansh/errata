@@ -89,8 +89,15 @@ def _ask(
         ("offset", 0),
     ]
     query += [(f"respondent[{i}]", stream) for i, stream in enumerate(streams)]
-    response = http.get(URL, params=query)
-    response.raise_for_status()
+    for attempt in range(6):
+        try:
+            response = http.get(URL, params=query)
+            response.raise_for_status()
+            break
+        except httpx.HTTPError:
+            if attempt == 5:
+                raise
+            time.sleep(5.0 * (attempt + 1))
     reply = response.json()[0]
     if reply["totalCount"] > reply["recordCount"]:
         raise RuntimeError("the grid monitor cut its reply short; ask for fewer days at a time")

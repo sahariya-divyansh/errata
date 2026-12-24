@@ -126,6 +126,19 @@
   max-width: 30rem;
 }
 
+.network {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+  max-width: 84rem;
+  margin: 0 auto;
+  padding: 0 2rem clamp(5rem, 11vh, 9rem);
+}
+.network h2 {
+  font-size: clamp(2.2rem, 4.4vw, 3.6rem);
+}
+
 .how {
   background: linear-gradient(var(--ice), #edf4fe);
 }
@@ -238,12 +251,14 @@
     padding-bottom: 1.6rem;
   }
   .result,
+  .network,
   .how ol {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 640px) {
   .result,
+  .network,
   .sealed,
   .how > * {
     padding-right: 1.2rem;

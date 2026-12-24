@@ -1,0 +1,41 @@
+.figure {
+  margin: 0;
+}
+.figure figcaption {
+  color: var(--ink-soft);
+}
+.bars {
+  display: flex;
+  gap: clamp(0.4rem, 1.4vw, 1.1rem);
+  height: 17rem;
+  margin: 1.2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bars li {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  text-align: center;
+}
+.bar {
+  flex: none;
+  border-radius: 0.4rem 0.4rem 0 0;
+  background: var(--cobalt);
+}
+.bars li:first-child .bar {
+  background: #a9b7dd;
+}
+.value {
+  margin-bottom: 0.3rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.name {
+  height: 1.6rem;
+  margin-top: 0.4rem;
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  white-space: nowrap;
+}

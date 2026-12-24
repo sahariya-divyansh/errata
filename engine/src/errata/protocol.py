@@ -79,4 +79,12 @@ DEVELOPMENT = Protocol(name="development-2025", learning_starts=date(2025, 6, 9)
 CONFIRMATION = Protocol(name="confirmation-2026", learning_starts=date(2026, 6, 15))
 """The real test. Run once, after the rules above were committed."""
 
-PROTOCOLS = {"development": DEVELOPMENT, "confirmation": CONFIRMATION}
+LIVE = Protocol(
+    name="live-2027",
+    learning_starts=date(2026, 12, 28),
+    proposals_per_round=24,
+    exams_per_round=3,
+)
+"""Season 2. Every forecast is sealed before the hour it describes."""
+
+PROTOCOLS = {"development": DEVELOPMENT, "confirmation": CONFIRMATION, "live": LIVE}

@@ -2,16 +2,20 @@ import Link from "next/link";
 import { AskBox } from "@/components/AskBox";
 import { Nav } from "@/components/Nav";
 import { RaceChart } from "@/components/RaceChart";
+import { SchoolChart } from "@/components/SchoolChart";
 import { SealCheck } from "@/components/SealCheck";
 import { Stage } from "@/components/Stage";
 import { SUGGESTIONS } from "@/lib/ask";
 import { count, lessons, longDate, percent, plainTitle } from "@/lib/record";
 import { loadSeason, loadWorstMiss } from "@/lib/record.server";
+import { loadExam, loadSchool } from "@/lib/school";
 import styles from "./page.module.css";
 
 export default function Home() {
   const season = loadSeason();
   const worst = loadWorstMiss(season);
+  const school = loadSchool();
+  const exam = loadExam();
   const kept = lessons(season);
   const newest = kept.at(-1);
   const [twin, rule, , official] = season.verdict.checks;
@@ -72,14 +76,35 @@ export default function Home() {
             </p>
             <p>
               We set the pass line at {percent(season.protocol.min_gain_over_twin, 0)} before running
-              the test, so this is a fail. This season no language model was involved. It is the
-              score one has to beat next.
+              the test, so this is a fail. Season 1 had no neural network and no weather. It is the
+              score that Season 2 has to beat.
             </p>
             <p>
               <Link href="/record">Read every check and every failed idea</Link>
             </p>
           </div>
           <RaceChart season={season} />
+        </section>
+
+        <section id="network" className={styles.network}>
+          <SchoolChart school={school} />
+          <div>
+            <h2>It taught itself, from nothing</h2>
+            <p>
+              Season 2 has a new brain: a small neural network we built and trained ourselves, in{" "}
+              {Math.round(school.minutes)} minutes on an ordinary computer chip. It has never read a
+              word of text. It wrote {count(school.rounds.reduce((n, r) => n + r.theories, 0))} theories
+              about the past, saw which ones helped in the weeks that followed, and learned from that.
+            </p>
+            <p>
+              Then came six months it had never seen. Its best ideas cut the error by{" "}
+              {exam.writers.network[0].toFixed(2)}% each. A plain search managed{" "}
+              {exam.writers.search[0].toFixed(2)}%, and random ideas {exam.writers.chance[0].toFixed(2)}%.
+            </p>
+            <p>
+              <Link href="/live">Watch it forecast today, live</Link>
+            </p>
+          </div>
         </section>
 
         <section id="how" className={styles.how}>

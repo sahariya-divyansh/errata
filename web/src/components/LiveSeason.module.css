@@ -1,0 +1,82 @@
+.live {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 3rem 2rem 7rem;
+}
+.live h1 {
+  font-size: clamp(2.8rem, 6vw, 4.8rem);
+}
+.live h2 {
+  font-size: clamp(1.8rem, 3.2vw, 2.5rem);
+}
+.lead {
+  max-width: 42rem;
+  margin: 1.2rem 0 0;
+  color: var(--ink-soft);
+  font-size: 1.15rem;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.4rem 4rem;
+  margin: 2.6rem 0 0;
+}
+.facts dt {
+  color: var(--ink-soft);
+}
+.facts dd {
+  margin: 0.2rem 0 0;
+  font-family: var(--serif);
+  font-size: 1.7rem;
+  letter-spacing: -0.02em;
+}
+.note {
+  max-width: 42rem;
+  margin: 1.4rem 0 0;
+  padding: 0.9rem 1.1rem;
+  border-radius: 0.8rem;
+  background: var(--ice);
+}
+.live section {
+  margin-top: 4rem;
+}
+.live section > p {
+  color: var(--ink-soft);
+}
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem 1.4rem;
+}
+.pick h2 {
+  margin-right: auto;
+}
+.pick label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+.pick select {
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+.scroll {
+  overflow-x: auto;
+}
+.live table {
+  width: 100%;
+  min-width: 40rem;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .live {
+    padding: 2rem 1.2rem 5rem;
+  }
+}

@@ -133,12 +133,16 @@ def download(
         "format": "csv",
     }
     for attempt in range(8):
-        response = client.get(URL, params=query)
-        if response.status_code not in (429, 503):
+        try:
+            response = client.get(URL, params=query)
+        except httpx.TransportError:
+            pause(6.0 * (attempt + 1))
+            continue
+        if response.status_code not in (429, 502, 503):
             break
-        pause(20.0 * (attempt + 1))
+        pause(6.0 * (attempt + 1))
     else:
-        raise BusyError(f"the weather archive stayed busy while asking for {station}")
+        raise BusyError(f"the weather archive did not answer for {station}")
     response.raise_for_status()
     table = pd.read_csv(
         StringIO(response.text),
@@ -167,17 +171,29 @@ def collect(
         parts = []
         for year in range(first.year, last.year + 1):
             begin, end = max(first, date(year, 1, 1)), min(last, date(year, 12, 31))
-            path = folder / f"{station}_{begin}_{end}.csv.gz"
-            if not path.exists():
-                partial = path.with_suffix(".part")
-                download(station, begin, end, client=http, pause=pause).to_csv(
-                    partial, index=False, compression="gzip"
-                )
-                partial.rename(path)
-                pause(4.0)
-            parts.append(pd.read_csv(path, compression="gzip", parse_dates=["runtime", "ftime"]))
+            parts.append(_cached(station, begin, end, folder, http, pause))
         tables[station] = pd.concat(parts, ignore_index=True)
     return to_grid(streams, first, last, tables)
+
+
+def _cached(
+    station: str,
+    first: date,
+    last: date,
+    folder: Path,
+    client: httpx.Client,
+    pause: Callable[[float], None],
+) -> pd.DataFrame:
+    """One station's runs, from disk when we already have them."""
+    path = folder / f"{station}_{first}_{last}.csv.gz"
+    if not path.exists():
+        partial = path.with_suffix(".part")
+        download(station, first, last, client=client, pause=pause).to_csv(
+            partial, index=False, compression="gzip"
+        )
+        partial.rename(path)
+        pause(5.0)
+    return pd.read_csv(path, compression="gzip", parse_dates=["runtime", "ftime"])
 
 
 def to_grid(
@@ -233,6 +249,7 @@ def extend(
     weather: Weather,
     streams: tuple[str, ...],
     until: date,
+    folder: Path,
     *,
     client: httpx.Client | None = None,
     pause: Callable[[float], None] = time.sleep,
@@ -243,10 +260,8 @@ def extend(
     if first > until:
         return weather
     http = client or httpx.Client(timeout=120, follow_redirects=True)
-    tables = {}
-    for station in stations(streams):
-        tables[station] = download(station, first, until, client=http, pause=pause)
-        pause(1.5)
+    folder.mkdir(parents=True, exist_ok=True)
+    tables = {s: _cached(s, first, until, folder, http, pause) for s in stations(streams)}
     recent = to_grid(streams, first, until, tables)
     return Weather(
         weather.first_day,

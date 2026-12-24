@@ -27,8 +27,8 @@ neg(fc_shape)                   # quiet hours are misjudged (Season 1's one less
 | `weekday(n)` | 1 on that weekday, Monday is 0 |
 | `weekend`, `holiday`, `before_holiday`, `after_holiday` | 1 or 0 |
 
-With weather switched on, five more facts exist. All are what was forecast 24 hours before
-each hour, never what happened:
+With weather switched on, five more facts exist. All come from the forecast issued that
+morning, never from what happened:
 
 | Name | Meaning |
 |---|---|

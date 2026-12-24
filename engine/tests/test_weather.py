@@ -86,14 +86,21 @@ def test_the_download_waits_when_asked_and_carries_on(tmp_path: Path) -> None:
     waits: list[float] = []
     client = service(calls, busy=2)
     first = collect(("PGE",), NEW_YEAR, NEW_YEAR, tmp_path, client=client, pause=waits.append)
-    assert waits[:2] == [20.0, 40.0]
+    assert waits[:2] == [6.0, 12.0]
     asked = len(calls)
     collect(("PGE",), NEW_YEAR, NEW_YEAR, tmp_path, client=client, pause=waits.append)
     assert len(calls) == asked
-    longer = extend(first, ("PGE",), date(2026, 1, 3), client=client, pause=waits.append)
+    longer = extend(first, ("PGE",), date(2026, 1, 3), tmp_path, client=client, pause=waits.append)
     assert longer.values["sunshine"].shape == (1, 3, 24)
     with pytest.raises(BusyError):
-        extend(first, ("PGE",), date(2026, 1, 3), client=service([], busy=99), pause=waits.append)
+        extend(
+            first,
+            ("PGE",),
+            date(2026, 1, 4),
+            tmp_path,
+            client=service([], busy=99),
+            pause=waits.append,
+        )
 
 
 def test_weather_words_exist_only_with_weather() -> None:

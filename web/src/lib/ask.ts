@@ -48,7 +48,7 @@ export function ask(question: string, season: Season, worst: WorstMiss): Answer 
     return {
       text:
         season.writer === "search"
-          ? "No, and I should be clear about it. This season my theories came from a search program, not a language model. I am the baseline a language model has to beat."
+          ? "No. In Season 1 a plain search program wrote my theories. For Season 2 I have a small neural network that was built for me and trained from nothing. It writes theories about electricity, and that is all it can do."
           : "No. A language model writes my theories, but it does not decide which ones I keep. A hidden exam does.",
     };
   }

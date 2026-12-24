@@ -14,16 +14,19 @@ engine/  ->  record/  ->  web/
 |---|---|
 | `eia930` | Download the pinned archive, check it, grid it, blank bad hours, choose grids |
 | `panel` | The data type everyone shares: grids x days x hours |
-| `weather` | Day-ahead weather as it was forecast, with resumable downloads |
+| `weather` | Each morning's weather forecast, using only runs issued before the cut-off |
+| `feed` | The last few days of demand and forecasts, from the live grid monitor |
 | `atoms` | Every fact a theory may read. The only place demand is shifted back in time |
 | `language` | Parse and evaluate theories against an allow-list |
 | `theory` | What a theory is, and the four founding ones |
 | `fitting` | Weighted ridge regression, all grids at once |
-| `writers/` | `search` combines building blocks. `model` asks Claude, under a hard spending cap |
+| `writers/` | `search` combines building blocks. `neural` is our own [network](the-writer.md). `model` asks Claude, under a hard spending cap |
+| `training` | Teaches the network by letting it practise on the past |
 | `exam` | Splits visible weeks from hidden ones and marks candidates |
 | `contestants` | The weekly cycle: retire, learn, refit, forecast |
 | `scoring`, `stats` | Ranges, CRPS, weekly tests, bootstrap |
 | `replay` | Walks through history and runs contestants in parallel |
+| `live` | Seals forecasts before they happen, marks them later, learns on Mondays |
 | `verdict` | Applies the sealed rules |
 | `ledger`, `export` | Seals results and prepares them for the site |
 

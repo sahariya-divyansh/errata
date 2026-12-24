@@ -1,0 +1,77 @@
+{
+ "rules": "8469c0e464fce0db",
+ "starts": "2026-12-28",
+ "ends": "2027-06-27",
+ "weeks": 26,
+ "needed": 0.05,
+ "days": [
+  {
+   "day": "2026-12-24",
+   "issued_at": "2026-12-24T17:34:37Z",
+   "hours": 419,
+   "marks": null
+  }
+ ],
+ "lead": null,
+ "alive": [
+  {
+   "theory": {
+    "title": "Yesterday's miss carries over",
+    "story": "An operator that guessed too low yesterday often guesses too low again today.",
+    "terms": [
+     "err(1)",
+     "err_day(1)"
+    ],
+    "author": "founder",
+    "mind_changer": "Misses on neighbouring days stop pointing the same way."
+   },
+   "born": "2026-12-28",
+   "died": null
+  },
+  {
+   "theory": {
+    "title": "The same weekday repeats itself",
+    "story": "Whatever caused a miss last Tuesday is likely to be there again this Tuesday.",
+    "terms": [
+     "err(7)"
+    ],
+    "author": "founder",
+    "mind_changer": "Last week's miss says nothing about this week's."
+   },
+   "born": "2026-12-28",
+   "died": null
+  },
+  {
+   "theory": {
+    "title": "Some hours are always misjudged",
+    "story": "Each grid has parts of the day its forecast handles badly.",
+    "terms": [
+     "hour_sin(1)",
+     "hour_cos(1)",
+     "hour_sin(2)",
+     "hour_cos(2)"
+    ],
+    "author": "founder",
+    "mind_changer": "The average miss becomes the same at every hour."
+   },
+   "born": "2026-12-28",
+   "died": null
+  },
+  {
+   "theory": {
+    "title": "Weekends are different",
+    "story": "Offices close and homes fill up, and forecasts adjust too much or too little.",
+    "terms": [
+     "weekend"
+    ],
+    "author": "founder",
+    "mind_changer": "Weekend misses look just like weekday misses."
+   },
+   "born": "2026-12-28",
+   "died": null
+  }
+ ],
+ "dead": [],
+ "exams": 0,
+ "failed": []
+}

@@ -8,6 +8,7 @@ export function Nav() {
         errata
       </Link>
       <nav aria-label="Main">
+        <Link href="/live">Live</Link>
         <Link href="/#result">Result</Link>
         <Link href="/#how">How it works</Link>
         <Link href="/record">The record</Link>

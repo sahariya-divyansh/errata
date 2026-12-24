@@ -1,0 +1,90 @@
+.figure {
+  margin: 1.2rem 0 0;
+}
+.figure svg {
+  display: block;
+  width: 100%;
+  touch-action: pan-y;
+}
+.figure text {
+  fill: var(--ink-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.figure figcaption {
+  margin-top: 0.6rem;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.95rem;
+}
+.legend li::before {
+  content: "";
+  display: inline-block;
+  width: 1.5rem;
+  margin-right: 0.5rem;
+  vertical-align: middle;
+}
+.keyMind::before {
+  height: 0.7rem;
+  border-top: 2.5px solid var(--cobalt);
+  border-bottom: 2.5px solid var(--cobalt);
+  background: rgb(20 55 220 / 0.16);
+  border-color: rgb(20 55 220 / 0.35);
+}
+.keyOfficial::before {
+  border-top: 2px dashed #69729a;
+}
+.keyActual::before {
+  width: 0.7rem !important;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: #c8430f;
+}
+.readout {
+  min-height: 3.2em;
+  margin: 0.8rem 0 0.2rem;
+}
+.grid {
+  stroke: #e6ecf8;
+}
+.band {
+  fill: var(--cobalt);
+  opacity: 0.14;
+}
+.mind {
+  fill: none;
+  stroke: var(--cobalt);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.official {
+  fill: none;
+  stroke: #69729a;
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+.actual {
+  fill: #c8430f;
+  stroke: #fff;
+  stroke-width: 2;
+}
+.cross {
+  stroke: #9aa5c9;
+}
+.empty {
+  padding: 2rem 0;
+  color: var(--ink-soft);
+}
+@media (max-width: 640px) {
+  .figure text {
+    font-size: 24px;
+  }
+}
