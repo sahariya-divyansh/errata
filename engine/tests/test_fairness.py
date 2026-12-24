@@ -125,8 +125,8 @@ def test_the_exam_never_studies_what_comes_after() -> None:
     marks = []
     for y in (mind.y, changed):
         room = Schoolroom.at(day, y, np.ones(len(y)), SMALL)
-        loss, days = room._walk(X, everything, room.hidden, steps=6)
-        marks.append(loss[days < cut])
+        walk = room.walk(X, everything, room.hidden, steps=6)
+        marks.append(walk.loss()[walk.days < cut])
     assert len(marks[0]) > 20
     np.testing.assert_array_equal(*marks)
 

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from errata.panel import BoolArray, FloatArray
+from errata.panel import BoolArray, FloatArray, IntArray
 
 
 @dataclass(frozen=True)
@@ -58,10 +58,7 @@ def fit(
     weight = usable * np.exp2(-ages / half_life)[None, :, None]
     flat_x = X.reshape(streams, count * hours, features)
     flat_w = weight.reshape(streams, count * hours)
-    # Clip each grid's rarest misses so that one bad meter cannot steer a whole year.
-    target = np.where(usable, y, 0.0).reshape(streams, count * hours)
-    bound = 5 * np.sqrt((flat_w * target**2).sum(1) / np.maximum(flat_w.sum(1), 1e-9))
-    target = np.clip(target, -bound[:, None], bound[:, None])
+    target = _clipped(np.where(usable, y, 0.0).reshape(streams, count * hours), flat_w)
 
     total = np.maximum(flat_w.sum(axis=1), 1e-9)[:, None]
     mean = (flat_w[:, None] @ flat_x)[:, 0] / total
@@ -76,3 +73,74 @@ def fit(
     gram += np.diag([1e-6] + [ridge] * features)
     moment = weighted.transpose(0, 2, 1) @ target[:, :, None]
     return Fit(mean, spread, np.linalg.solve(gram, moment)[:, :, 0])
+
+
+class Bench:
+    """Tries many additions to one set of features without refitting that set each time.
+
+    ``Bench(X, ...).miss(extra)`` equals fitting ``X`` and ``extra`` together with :func:`fit` and
+    returning what is left on the test days. It is several times faster, because everything that
+    does not depend on ``extra`` is worked out once.
+    """
+
+    def __init__(
+        self,
+        X: FloatArray,
+        y: FloatArray,
+        study: BoolArray,
+        test: IntArray,
+        ages: FloatArray,
+        *,
+        ridge: float,
+        half_life: float,
+    ) -> None:
+        self._study, self._test, self._ridge = np.flatnonzero(study), test, ridge
+        streams, _, hours, _ = X.shape
+        self._streams = streams
+        target = y[:, self._study]
+        usable = np.isfinite(target)
+        weight = usable * np.exp2(-ages[self._study] / half_life)[None, :, None]
+        self._weight = weight.reshape(streams, -1)
+        self._total = np.maximum(self._weight.sum(axis=1), 1e-9)[:, None]
+        self._goal = _clipped(np.where(usable, target, 0.0).reshape(streams, -1), self._weight)
+        self._truth = y[:, test].reshape(streams, -1)
+        self._shape = (streams, len(test), hours)
+        ones = np.ones((streams, self._goal.shape[1], 1))
+        inside, outside = self._standardise(X)
+        self._inside = np.concatenate([ones, inside], axis=2)
+        self._outside = np.concatenate([np.ones((streams, self._truth.shape[1], 1)), outside], 2)
+        self._heavy = (self._inside * self._weight[:, :, None]).transpose(0, 2, 1)
+        self._gram = self._heavy @ self._inside
+        self._moment = self._heavy @ self._goal[:, :, None]
+
+    def _standardise(self, X: FloatArray) -> tuple[FloatArray, FloatArray]:
+        features = X.shape[3]
+        inside = X[:, self._study].reshape(self._streams, -1, features)
+        mean = (self._weight[:, None] @ inside)[:, 0] / self._total
+        inside = inside - mean[:, None]
+        spread = np.sqrt((self._weight[:, None] @ inside**2)[:, 0] / self._total)
+        spread = np.where(spread < 1e-9, 1.0, spread)[:, None]
+        outside = X[:, self._test].reshape(self._streams, -1, features) - mean[:, None]
+        return np.clip(inside / spread, -8, 8), np.clip(outside / spread, -8, 8)
+
+    def miss(self, extra: FloatArray | None = None) -> FloatArray:
+        """What is left on the test days, ``streams x test days x hours``."""
+        gram, moment, outside = self._gram, self._moment, self._outside
+        if extra is not None:
+            new, new_outside = self._standardise(extra)
+            heavy = (new * self._weight[:, :, None]).transpose(0, 2, 1)
+            cross = self._heavy @ new
+            gram = np.block([[gram, cross], [cross.transpose(0, 2, 1), heavy @ new]])
+            moment = np.concatenate([moment, heavy @ self._goal[:, :, None]], axis=1)
+            outside = np.concatenate([outside, new_outside], axis=2)
+        gram = gram + np.diag([1e-6] + [self._ridge] * (gram.shape[1] - 1))
+        beta = np.linalg.solve(gram, moment)
+        result: FloatArray = (self._truth - (outside @ beta)[:, :, 0]).reshape(self._shape)
+        return result
+
+
+def _clipped(target: FloatArray, weight: FloatArray) -> FloatArray:
+    """Limit each grid's rarest misses, so that one bad meter cannot steer a whole year."""
+    bound = 5 * np.sqrt((weight * target**2).sum(1) / np.maximum(weight.sum(1), 1e-9))
+    result: FloatArray = np.clip(target, -bound[:, None], bound[:, None])
+    return result

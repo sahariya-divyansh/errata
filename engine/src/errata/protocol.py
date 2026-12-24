@@ -39,11 +39,21 @@ class Protocol(BaseModel):
     # Learning. Only the Mind and the Blind writer use these.
     proposals_per_round: int = 24
     exams_per_round: int = 3
-    alpha_total: float = 0.20
-    """False-lesson budget for the whole run, split evenly over every exam that could be sat."""
+    lessons_per_round: int = 1
+    pass_mark: float = 0.05
+    """A lesson passes if luck alone would do as well less often than this.
+
+    An earlier version split a tiny budget over the whole season and let almost nothing in.
+    That guards against ever being wrong, which is not the aim: a useless lesson costs little,
+    because the weekly fit shrinks it and eight poor weeks remove it. What must never be fooled
+    is the verdict, and the verdict does not depend on this number.
+    """
 
     hidden_week_every: int = 2
     """One week in this many is hidden from the writer and used only as the exam."""
+
+    retry_after_days: int = 84
+    """How long a failed idea is left alone before it may be asked again."""
 
     retire_after_days: int = 56
     retire_t: float = 2.0
@@ -62,11 +72,6 @@ class Protocol(BaseModel):
         if self.exams_per_round > self.proposals_per_round:
             raise ValueError("a round cannot sit more exams than it has proposals")
         return self
-
-    @property
-    def alpha_per_exam(self) -> float:
-        """Significance level each candidate lesson must beat."""
-        return self.alpha_total / (self.weeks * self.exams_per_round)
 
     def digest(self) -> str:
         """Short fingerprint of the rules."""

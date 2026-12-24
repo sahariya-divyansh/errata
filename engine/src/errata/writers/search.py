@@ -116,7 +116,8 @@ class SearchWriter:
         return np.stack(rows)
 
     def propose(self, briefing: Briefing, count: int) -> list[Theory]:
-        used = {canonical(t) for theory in (*briefing.alive, *briefing.dead) for t in theory.terms}
+        old = (*briefing.alive, *briefing.dead, *briefing.failed)
+        used = {canonical(t) for theory in old for t in theory.terms}
         fresh = [i for i, idea in enumerate(self._ideas) if canonical(idea.term) not in used]
         rng = np.random.default_rng([self._seed, briefing.round])
         if briefing.leftover is None:

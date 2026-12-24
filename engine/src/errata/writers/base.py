@@ -25,6 +25,8 @@ class Briefing:
     leftover: FloatArray | None
     alive: Sequence[Theory]
     dead: Sequence[Theory]
+    failed: Sequence[Theory] = ()
+    """Ideas that failed the exam lately. Asking the same question again is a wasted exam."""
 
 
 class Writer(Interface):

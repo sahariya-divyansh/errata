@@ -198,7 +198,7 @@ class NeuralWriter:
         programs = list(dict.fromkeys(drafts))
         hunch = self.network.judge(context, programs)
         spent = {canonical(t) for a in (*briefing.alive, *briefing.dead) for t in a.terms}
-        seen: set[frozenset[str]] = set()
+        seen = {frozenset(canonical(t) for t in a.terms) for a in briefing.failed}
         theories: list[Theory] = []
         for index in np.argsort(-hunch):
             terms = tuple(dict.fromkeys(canonical(t) for t in spell(programs[index])))

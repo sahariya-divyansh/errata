@@ -17,7 +17,7 @@ from itertools import pairwise
 
 import numpy as np
 
-from errata.fitting import fit
+from errata.fitting import Bench
 from errata.panel import BoolArray, FloatArray, IntArray
 from errata.protocol import Protocol
 from errata.stats import weekly_t
@@ -60,13 +60,9 @@ class Schoolroom:
         """Gain of each candidate on the visible weeks, studying visible weeks only."""
         index = np.arange(self.y.shape[1])
         open_weeks = (index // 7) % self.protocol.hidden_week_every != 0
-        before, _ = self._walk(pool, open_weeks, self.visible, steps=3)
-        gains = []
-        for candidate in candidates:
-            both = np.concatenate([pool, candidate], axis=-1)
-            after, _ = self._walk(both, open_weeks, self.visible, steps=3)
-            gains.append(float(1 - after.sum() / before.sum()))
-        return gains
+        walk = self.walk(pool, open_weeks, self.visible, steps=3)
+        before = walk.loss().sum()
+        return [float(1 - walk.loss(candidate).sum() / before) for candidate in candidates]
 
     def sit(self, pool: FloatArray, candidates: Sequence[FloatArray]) -> list[ExamResult]:
         """Mark each candidate, alone beside the current pool, on the hidden weeks.
@@ -74,42 +70,49 @@ class Schoolroom:
         Fitting may use earlier hidden weeks too. Nothing leaks: the author only ever learns
         whether the theory passed.
         """
-        everything = np.ones(self.y.shape[1], dtype=bool)
-        before, days = self._walk(pool, everything, self.hidden, steps=6)
+        walk = self.walk(pool, np.ones(self.y.shape[1], dtype=bool), self.hidden, steps=6)
+        before = walk.loss()
         results = []
         for candidate in candidates:
-            both = np.concatenate([pool, candidate], axis=-1)
-            after, _ = self._walk(both, everything, self.hidden, steps=6)
-            t, p = weekly_t(before - after, days // 7)
+            after = walk.loss(candidate)
+            t, p = weekly_t(before - after, walk.days // 7)
             gain = float(1 - after.sum() / before.sum())
-            results.append(ExamResult(gain, t, p, p < self.protocol.alpha_per_exam))
+            results.append(ExamResult(gain, t, p, p < self.protocol.pass_mark))
         return results
 
-    def _walk(
-        self, X: FloatArray, study: BoolArray, test: BoolArray, steps: int
-    ) -> tuple[FloatArray, IntArray]:
-        """Daily loss on the test days, each forecast from a fit on earlier days only."""
+    def walk(self, X: FloatArray, study: BoolArray, test: BoolArray, steps: int) -> Walk:
+        """The past year in steps, each one fitted on earlier days only."""
         p = self.protocol
         index = np.arange(self.y.shape[1])
         edges = np.linspace(self.day - p.train_days, self.day, steps + 1).astype(int)
-        losses, days = [], []
+        benches, days = [], []
         for start, stop in pairwise(edges):
             ahead = np.flatnonzero(test[max(start, 0) : stop]) + max(start, 0)
             before = study & (index < start) & (index >= start - p.train_days)
             if len(ahead) == 0 or before.sum() < p.train_days // 5:
                 continue
-            model = fit(
-                X,
-                self.y,
-                before,
-                (start - index).astype(np.float64),
-                ridge=p.ridge,
-                half_life=p.half_life_days,
+            ages = (start - index).astype(np.float64)
+            benches.append(
+                Bench(X, self.y, before, ahead, ages, ridge=p.ridge, half_life=p.half_life_days)
             )
-            miss = np.abs(self.y[:, ahead] - model.predict(X[:, ahead]))
-            miss = miss * self.weight[:, None, None]
+            days.append(ahead)
+        return Walk(benches, np.concatenate(days), self.weight)
+
+
+@dataclass(frozen=True)
+class Walk:
+    """A fixed set of living theories, ready to have candidates tried beside it."""
+
+    benches: list[Bench]
+    days: IntArray
+    weight: FloatArray
+
+    def loss(self, candidate: FloatArray | None = None) -> FloatArray:
+        """Mean scaled miss on each test day."""
+        losses = []
+        for bench in self.benches:
+            miss = np.abs(bench.miss(candidate)) * self.weight[:, None, None]
             usable = np.isfinite(miss)
             total = np.where(usable, miss, 0.0).sum(axis=(0, 2))
             losses.append(total / np.maximum(usable.sum(axis=(0, 2)), 1))
-            days.append(ahead)
-        return np.concatenate(losses), np.concatenate(days)
+        return np.concatenate(losses)

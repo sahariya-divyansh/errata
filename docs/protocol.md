@@ -44,11 +44,14 @@ trying them would show it its mistakes.
 The exam walks through the past year in six steps. At each step the models are fitted on what
 came before and marked on the hidden weeks that came after, which is how a theory will be used.
 An idea passes if adding it to the living theories lowers the error in a one-sided test that
-gives each week one vote. The budget for false lessons is 20% for the whole season, split evenly
-over all 78 possible exams, so each must reach p < 0.0026.
+gives each week one vote, at p < 0.05.
 
-At most one lesson is learned per week. A theory is dropped when forecasts made without it have
-been better for eight weeks (t > 2).
+That is an ordinary pass mark, not a strict one, and some useless ideas will get through. This is
+deliberate. A useless lesson costs little, because the weekly fit shrinks it, and it is dropped
+when forecasts made without it have been better for eight weeks (t > 2). We first split a tiny
+error budget over the whole season instead. Almost nothing passed, including ideas known to be
+good. The thing that must not be fooled is the verdict, and the verdict compares sealed
+forecasts with the Twin's. It does not depend on the pass mark.
 
 ## Score
 

@@ -114,8 +114,13 @@ class Season:
         for name in NAMES:
             head = self.state.heads.get(name)
             pool = [(x.theory, _index(panel, x.born)) for x in head.alive] if head else None
+            failed = [
+                (s.theory, _index(panel, s.day))
+                for s in (head.sittings if head else [])
+                if not s.passed
+            ]
             contestant = Contestant(
-                name, atoms, p, writer if name in ("mind", "blind") else None, pool
+                name, atoms, p, writer if name in ("mind", "blind") else None, pool, failed
             )
             for start in range(monday - 7 * p.burn_in_weeks, monday + 1, 7):
                 contestant.forecast_week(start)
