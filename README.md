@@ -93,6 +93,7 @@ flowchart LR
 You need [uv](https://docs.astral.sh/uv/) and Node 22.
 
 ```bash
+git clone https://github.com/sahariya-divyansh/errata.git && cd errata
 make setup      # install both halves
 make verify     # check the sealed record
 make site       # open http://localhost:3000
@@ -133,3 +134,7 @@ the [BA forecast scorecard](https://zenodo.org/records/22883589). Live readings 
 [EIA grid monitor](https://www.eia.gov/electricity/gridmonitor/). Weather forecasts are from the
 US National Weather Service, public domain, as archived by the
 [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/mos/).
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+.venv/
+.coverage
+.*_cache/
+engine/.cache/
+
+# Website
+web/node_modules/
+web/.next/
+web/out/
+web/next-env.d.ts
+*.tsbuildinfo
+
+# Copied from the record at build time
+web/public/record/
+web/public/school/
+web/public/practice/
+
+# Secrets
+.env*

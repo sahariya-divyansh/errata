@@ -92,5 +92,5 @@ LIVE = Protocol(name="live-2027", learning_starts=date(2026, 12, 28))
 """Season 2. Every forecast is sealed before the hour it describes.
 
 Season 1 was a replay under older rules. Its rules and result are in the record, and the code
-that produced it is at commit 90ab11b.
+that produced it is at commit d0bbd2f.
 """

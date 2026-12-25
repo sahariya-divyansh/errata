@@ -1,9 +1,7 @@
 /** The live season, read from the public repository so that the site never needs rebuilding. */
 
-const REPOSITORY = "https://raw.githubusercontent.com/sahariya-divyansh/Stratum";
 const SOURCES = [
-  `${REPOSITORY}/main/errata/record/`,
-  `${REPOSITORY}/claude/wonderful-volta-cx7bri/errata/record/`,
+  "https://raw.githubusercontent.com/sahariya-divyansh/errata/main/record/",
   "/record/",
 ];
 

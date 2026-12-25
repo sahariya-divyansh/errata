@@ -166,7 +166,7 @@ export default function Home() {
           archived by Catalyst Cooperative on Zenodo.
         </p>
         <p>
-          <a href="https://github.com/sahariya-divyansh/Stratum/tree/main/errata">Source code</a>
+          <a href="https://github.com/sahariya-divyansh/errata">Source code</a>
         </p>
       </footer>
     </>

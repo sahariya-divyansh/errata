@@ -97,7 +97,7 @@ about heat and cold failed unfairly.
 | Exam | Whole year at once | Walking forward |
 
 Season 1's rules and result are sealed in the record. The code that produced it is at commit
-`90ab11b`.
+`d0bbd2f`.
 
 ## Live forecasts
 
@@ -107,6 +107,9 @@ and Twin are the same forecaster, so days before 28 December are a rehearsal.
 
 ## Known limits
 
+- **The repository moved.** Errata was published inside another repository until 25 December 2026.
+  The first four entries of the ledger were pushed there. Everything from the start of Season 2
+  is pushed here.
 - **Readings get revised.** Live days are marked with the first complete reading and never
   re-marked.
 - **One country, one kind of data.**

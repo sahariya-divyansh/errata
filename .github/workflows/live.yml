@@ -1,0 +1,45 @@
+name: Live forecasts
+
+# Every morning: mark yesterday, learn on Mondays, seal today before it happens.
+on:
+  schedule:
+    # Operators publish by about 11:00 Eastern and the first predicted hour starts at noon.
+    # A second run catches a late start. A day that is already sealed is left alone.
+    - cron: "10 15 * * *"
+    - cron: "10 16 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: live
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  morning:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: Check that nobody edited the past
+        run: uv run errata verify
+      - name: Mark, learn and seal
+        run: uv run errata live
+      - name: Check the new entries
+        run: uv run errata verify
+      - name: Publish
+        run: |
+          git config user.name "errata"
+          git config user.email "errata@users.noreply.github.com"
+          git add ../record
+          git diff --cached --quiet && exit 0
+          git commit -m "record: $(date -u +%F)"
+          git push
