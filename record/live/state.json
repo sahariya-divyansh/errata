@@ -24,7 +24,7 @@
   "bootstrap_samples": 10000,
   "seed": 20261224
  },
- "learned_on": null,
+ "learned_on": "2026-12-28",
  "heads": {
   "mind": {
    "alive": [
@@ -83,10 +83,134 @@
      },
      "born": "2026-12-28",
      "died": null
+    },
+    {
+     "theory": {
+      "title": "Weekends, heat, two weeks of misses and today's forecast",
+      "story": "Today's miss depends on weekends, heat, two weeks of misses and today's forecast. My network expected a gain of 2.0%.",
+      "terms": [
+       "weekend",
+       "heat",
+       "err_avg(14)",
+       "fc"
+      ],
+      "author": "network",
+      "mind_changer": "Forecasts made without this theory do better over eight weeks."
+     },
+     "born": "2026-12-28",
+     "died": null
     }
    ],
    "dead": [],
-   "sittings": []
+   "sittings": [
+    {
+     "day": "2026-12-28",
+     "theory": {
+      "title": "A month of misses, yesterday's demand, today's forecast and heat",
+      "story": "Today's miss depends on a month of misses, yesterday's demand, today's forecast and heat. My network expected a gain of 2.3%.",
+      "terms": [
+       "err_avg(28)",
+       "load(1)",
+       "fc",
+       "heat"
+      ],
+      "author": "network",
+      "mind_changer": "Forecasts made without this theory do better over eight weeks."
+     },
+     "gain": 0.03574642781035542,
+     "p": 0.00009379106434416503,
+     "passed": true
+    },
+    {
+     "day": "2026-12-28",
+     "theory": {
+      "title": "A month of misses, today's peak, today's forecast and heat",
+      "story": "Today's miss depends on a month of misses, today's peak, today's forecast and heat. My network expected a gain of 2.2%.",
+      "terms": [
+       "err_avg(28)",
+       "fc_peak",
+       "fc",
+       "heat"
+      ],
+      "author": "network",
+      "mind_changer": "Forecasts made without this theory do better over eight weeks."
+     },
+     "gain": 0.03762660230993564,
+     "p": 2.5862109973295495e-6,
+     "passed": true
+    },
+    {
+     "day": "2026-12-28",
+     "theory": {
+      "title": "A month of misses, heat, a high today's forecast and today's peak",
+      "story": "Today's miss depends on a month of misses, heat, a high today's forecast and today's peak. My network expected a gain of 2.0%.",
+      "terms": [
+       "err_avg(28)",
+       "heat",
+       "pos(fc)",
+       "fc_peak"
+      ],
+      "author": "network",
+      "mind_changer": "Forecasts made without this theory do better over eight weeks."
+     },
+     "gain": 0.03762660230993564,
+     "p": 2.5862109973295245e-6,
+     "passed": true
+    },
+    {
+     "day": "2026-12-28",
+     "theory": {
+      "title": "Weekends, heat, two weeks of misses and today's forecast",
+      "story": "Today's miss depends on weekends, heat, two weeks of misses and today's forecast. My network expected a gain of 2.0%.",
+      "terms": [
+       "weekend",
+       "heat",
+       "err_avg(14)",
+       "fc"
+      ],
+      "author": "network",
+      "mind_changer": "Forecasts made without this theory do better over eight weeks."
+     },
+     "gain": 0.03752134885772562,
+     "p": 2.3427716817410428e-6,
+     "passed": true
+    },
+    {
+     "day": "2026-12-28",
+     "theory": {
+      "title": "A month of misses, today's forecast and heat",
+      "story": "Today's miss depends on a month of misses, today's forecast and heat. My network expected a gain of 2.5%.",
+      "terms": [
+       "err_avg(28)",
+       "fc",
+       "heat"
+      ],
+      "author": "network",
+      "mind_changer": "Forecasts made without this theory do better over eight weeks."
+     },
+     "gain": 0.03343830780850443,
+     "p": 5.889226152926709e-6,
+     "passed": true
+    },
+    {
+     "day": "2026-12-28",
+     "theory": {
+      "title": "Time of day, heat, a month of misses and today's forecast",
+      "story": "Today's miss depends on time of day, heat, a month of misses and today's forecast. My network expected a gain of 2.1%.",
+      "terms": [
+       "hour_sin(1)",
+       "heat",
+       "err_avg(28)",
+       "fc"
+      ],
+      "author": "network",
+      "mind_changer": "Forecasts made without this theory do better over eight weeks."
+     },
+     "gain": 0.03342837872373905,
+     "p": 5.912460567018244e-6,
+     "passed": true
+    }
+   ]
   },
   "twin": {
    "alive": [
@@ -207,10 +331,133 @@
      },
      "born": "2026-12-28",
      "died": null
+    },
+    {
+     "theory": {
+      "title": "Heat, two weeks of misses, today's forecast and yesterday's demand",
+      "story": "Today's miss depends on heat, two weeks of misses, today's forecast and yesterday's demand. My network expected a gain of 2.3%.",
+      "terms": [
+       "heat",
+       "err_avg(14)",
+       "fc",
+       "load(1)"
+      ],
+      "author": "network",
+      "mind_changer": "Forecasts made without this theory do better over eight weeks."
+     },
+     "born": "2026-12-28",
+     "died": null
     }
    ],
    "dead": [],
-   "sittings": []
+   "sittings": [
+    {
+     "day": "2026-12-28",
+     "theory": {
+      "title": "Yesterday's demand, today's peak, heat and a high today's forecast",
+      "story": "Today's miss depends on yesterday's demand, today's peak, heat and a high today's forecast. My network expected a gain of 2.8%.",
+      "terms": [
+       "load(1)",
+       "fc_peak",
+       "heat",
+       "pos(fc)"
+      ],
+      "author": "network",
+      "mind_changer": "Forecasts made without this theory do better over eight weeks."
+     },
+     "gain": 0.0302290794531076,
+     "p": 0.0004412731000792103,
+     "passed": true
+    },
+    {
+     "day": "2026-12-28",
+     "theory": {
+      "title": "Nearness to midnight, today's forecast, heat and cold",
+      "story": "Today's miss depends on nearness to midnight, today's forecast, heat and cold. My network expected a gain of 2.3%.",
+      "terms": [
+       "hour_cos(1)",
+       "fc",
+       "heat",
+       "chill"
+      ],
+      "author": "network",
+      "mind_changer": "Forecasts made without this theory do better over eight weeks."
+     },
+     "gain": 0.0218402740738326,
+     "p": 0.0010517588494351716,
+     "passed": true
+    },
+    {
+     "day": "2026-12-28",
+     "theory": {
+      "title": "Mondays, today's forecast, heat and yesterday's demand",
+      "story": "Today's miss depends on Mondays, today's forecast, heat and yesterday's demand. My network expected a gain of 2.3%.",
+      "terms": [
+       "weekday(0)",
+       "fc",
+       "heat",
+       "load(1)"
+      ],
+      "author": "network",
+      "mind_changer": "Forecasts made without this theory do better over eight weeks."
+     },
+     "gain": 0.025928021733914508,
+     "p": 0.002250276752693044,
+     "passed": true
+    },
+    {
+     "day": "2026-12-28",
+     "theory": {
+      "title": "Heat, two weeks of misses, today's forecast and yesterday's demand",
+      "story": "Today's miss depends on heat, two weeks of misses, today's forecast and yesterday's demand. My network expected a gain of 2.3%.",
+      "terms": [
+       "heat",
+       "err_avg(14)",
+       "fc",
+       "load(1)"
+      ],
+      "author": "network",
+      "mind_changer": "Forecasts made without this theory do better over eight weeks."
+     },
+     "gain": 0.040084458014080226,
+     "p": 0.00004339894047556031,
+     "passed": true
+    },
+    {
+     "day": "2026-12-28",
+     "theory": {
+      "title": "A high today's forecast, heat and sunshine",
+      "story": "Today's miss depends on a high today's forecast, heat and sunshine. My network expected a gain of 2.3%.",
+      "terms": [
+       "pos(fc)",
+       "heat",
+       "sun"
+      ],
+      "author": "network",
+      "mind_changer": "Forecasts made without this theory do better over eight weeks."
+     },
+     "gain": 0.02758819278426583,
+     "p": 0.00011276245573342585,
+     "passed": true
+    },
+    {
+     "day": "2026-12-28",
+     "theory": {
+      "title": "Today's forecast, heat and yesterday's demand minus yesterday's overall miss",
+      "story": "Today's miss depends on today's forecast, heat and yesterday's demand minus yesterday's overall miss. My network expected a gain of 2.3%.",
+      "terms": [
+       "fc",
+       "heat",
+       "load(1) - err_day(1)"
+      ],
+      "author": "network",
+      "mind_changer": "Forecasts made without this theory do better over eight weeks."
+     },
+     "gain": 0.02662429202814265,
+     "p": 0.0012316108524886122,
+     "passed": true
+    }
+   ]
   }
  }
 }

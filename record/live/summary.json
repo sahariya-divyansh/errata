@@ -45,6 +45,18 @@
    "day": "2026-12-27",
    "issued_at": "2026-12-27T19:56:48Z",
    "hours": 375,
+   "marks": {
+    "blind": 0.028694,
+    "mind": 0.028694,
+    "official": 0.054274,
+    "rule": 0.028917,
+    "twin": 0.028694
+   }
+  },
+  {
+   "day": "2026-12-28",
+   "issued_at": "2026-12-29T00:18:48Z",
+   "hours": 195,
    "marks": null
   }
  ],
@@ -105,9 +117,25 @@
    },
    "born": "2026-12-28",
    "died": null
+  },
+  {
+   "theory": {
+    "title": "Weekends, heat, two weeks of misses and today's forecast",
+    "story": "Today's miss depends on weekends, heat, two weeks of misses and today's forecast. My network expected a gain of 2.0%.",
+    "terms": [
+     "weekend",
+     "heat",
+     "err_avg(14)",
+     "fc"
+    ],
+    "author": "network",
+    "mind_changer": "Forecasts made without this theory do better over eight weeks."
+   },
+   "born": "2026-12-28",
+   "died": null
   }
  ],
  "dead": [],
- "exams": 0,
+ "exams": 6,
  "failed": []
 }
